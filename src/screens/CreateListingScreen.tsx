@@ -1,926 +1,1098 @@
-import React, { useState, useRef, useEffect } from 'react';
+import ContentSkeleton from '../components/ContentSkeleton';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View,
-  StyleSheet,
-  ScrollView,
-  SafeAreaView,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableOpacity,
   Image,
-  Alert,
-  StatusBar,
-  Dimensions,
-  PermissionsAndroid,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import {
-  Text,
-  Button,
-  TextInput,
-  useTheme,
-  HelperText,
-  Checkbox,
-  Divider,
-  SegmentedButtons,
-  ActivityIndicator,
-} from 'react-native-paper';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../types';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+  useNavigation,
+  usePreventRemove,
+  useRoute,
+  type NavigationAction,
+  type RouteProp,
+} from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { MaterialIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { useTranslation } from 'react-i18next';
-import { NewListingFormData, useHostListingsStore } from '../store/hostListings';
-import { useUserStore } from '../store/user';
+import PropertyMap, { type PropertyMapHandle, type Region } from '../components/PropertyMap';
+import {
+  HostButton,
+  HostHeader,
+  HostNotice,
+  HostPage,
+  HostRow,
+  hostStyles,
+} from '../components/host/HostUI';
+import { useFormKeyboardScroll } from '../hooks/useFormKeyboardScroll';
+import { getPropertyById } from '../services/property.service';
+import { NewListingFormData, toForm, useHostListingsStore } from '../store/hostListings';
+import {
+  createListingAction,
+  createListingForm,
+  listingValidation,
+  listingSaveAction,
+} from '../utils/hostListingForm';
+import { onAccountChange } from '../lib/accountScope';
+import type { HostListingSection, RootStackParamList } from '../types';
 import { colors } from '../theme';
 
-type CreateListingScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'CreateListing'>;
-
-// Liste des types de propriétés disponibles
-const PROPERTY_TYPES = [
-  { label: 'Appartement', value: 'appartement' },
-  { label: 'Maison', value: 'maison' },
-  { label: 'Chambre', value: 'chambre' },
-  { label: 'Villa', value: 'villa' },
-  { label: 'Studio', value: 'studio' },
-];
-
-// Liste des commodités disponibles
+const GISENYI: Region = {
+  latitude: -1.6977,
+  longitude: 29.2558,
+  latitudeDelta: 0.04,
+  longitudeDelta: 0.04,
+};
+const STEPS = ['information', 'location', 'photos', 'pricing'] as const;
+const SECTION_STEP: Record<HostListingSection, number> = {
+  information: 0,
+  location: 1,
+  photos: 2,
+  pricing: 3,
+  rules: 3,
+};
+const TYPES = [
+  ['apartment', 'propAppartement', 'apartment'],
+  ['house', 'propMaison', 'home'],
+  ['studio', 'propStudio', 'single-bed'],
+  ['villa', 'propVilla', 'villa'],
+  ['room', 'propChambre', 'bed'],
+] as const;
+const ACCOMMODATION = [
+  ['entier', 'accomEntire', 'accomEntireSub'],
+  ['privee', 'accomPrivate', 'accomPrivateSub'],
+  ['partagee', 'accomShared', 'accomSharedSub'],
+] as const;
 const AMENITIES = [
-  { label: 'Wi-Fi', value: 'WiFi' },
-  { label: 'Parking', value: 'Parking' },
-  { label: 'Sécurité 24/7', value: 'Sécurité 24/7' },
-  { label: 'Meublé', value: 'Meublé' },
-  { label: 'Jardin', value: 'Jardin' },
-  { label: 'Piscine', value: 'Piscine' },
-  { label: 'Cuisine équipée', value: 'Cuisine équipée' },
-  { label: 'Eau chaude', value: 'Eau chaude' },
-  { label: 'Climatisation', value: 'Climatisation' },
-  { label: 'Balcon', value: 'Balcon' },
-  { label: 'Vue sur le lac', value: 'Vue sur le lac' },
-  { label: 'Laveuse/Sécheuse', value: 'Laveuse/Sécheuse' },
-  { label: 'TV', value: 'TV' },
-];
+  ['wifi', 'amenityWifi'],
+  ['water', 'amenityWater'],
+  ['hotWater', 'amenityHotWater'],
+  ['electricity', 'amenityElec'],
+  ['generator', 'amenityGenerator'],
+  ['kitchen', 'amenityKitchen'],
+  ['fridge', 'amenityFridge'],
+  ['tv', 'amenityTV'],
+  ['ac', 'amenityAC'],
+  ['fan', 'amenityFan'],
+  ['parking', 'amenityParking'],
+  ['security', 'amenitySecurity'],
+  ['balcony', 'amenityBalcony'],
+  ['lake_view', 'amenityLakeView'],
+  ['garden', 'amenityGarden'],
+  ['washing_machine', 'amenityWasher'],
+  ['furnished', 'amenityFurnished'],
+  ['regideso', 'amenityRegideso'],
+] as const;
+const RULES = [
+  ['smokingAllowed', 'ruleSmoking', 'ruleSmokingSub'],
+  ['petsAllowed', 'rulePets', 'rulePetsSub'],
+  ['visitorsAllowed', 'ruleVisitors', 'ruleVisitorsSub'],
+  ['noiseAfter22', 'ruleNoise', 'ruleNoiseSub'],
+] as const;
 
-const CreateListingScreen: React.FC = () => {
-  const theme = useTheme();
+type Visibility = ReturnType<typeof useFormKeyboardScroll>;
+function Field({
+  label,
+  value,
+  onChangeText,
+  error,
+  multiline,
+  numeric,
+  placeholder,
+  visibility,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  error?: string;
+  multiline?: boolean;
+  numeric?: boolean;
+  placeholder?: string;
+  visibility: Visibility;
+}) {
+  const ref = useRef<TextInput>(null);
+  return (
+    <View style={s.field}>
+      <Text style={s.label}>{label}</Text>
+      <TextInput
+        ref={ref}
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.inkSubtle}
+        multiline={multiline}
+        keyboardType={numeric ? 'numeric' : 'default'}
+        style={[s.input, multiline && s.multiline, !!error && s.invalid]}
+        onFocus={() => visibility.onFocus(ref.current)}
+        onBlur={() => visibility.onBlur(ref.current)}
+        textAlignVertical={multiline ? 'top' : 'center'}
+      />
+      {error && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}
+function Counter({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 100,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+}) {
   const { t } = useTranslation();
-  const navigation = useNavigation<CreateListingScreenNavigationProp>();
-  
-  const { addListing } = useHostListingsStore();
-  
-  // État du formulaire
-  const [formData, setFormData] = useState<NewListingFormData>({
-    title: '',
-    description: '',
-    price: 0,
-    currency: 'RWF', // Devise par défaut
-    bedrooms: 1,
-    bathrooms: 1,
-    size: 0,
-    amenities: [],
-    type: 'appartement', // Type par défaut
-    address: '',
-    city: 'Gisenyi', // Ville par défaut
-    district: '',
-    images: [], // Images à ajouter
-    maxGuests: 2,
-    smokingAllowed: false,
-    petsAllowed: false,
-  });
+  return (
+    <View style={s.counter}>
+      <Text style={[s.label, s.grow]}>{label}</Text>
+      <View style={s.counterControls}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('hostFlow.editor.decrease', { label })}
+          accessibilityState={{ disabled: value <= min }}
+          disabled={value <= min}
+          onPress={() => onChange(Math.max(min, value - 1))}
+          style={[s.counterButton, value <= min && s.disabled]}
+        >
+          <MaterialIcons name="remove" size={20} color={colors.ink} />
+        </Pressable>
+        <Text style={s.counterValue}>{value}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('hostFlow.editor.increase', { label })}
+          accessibilityState={{ disabled: value >= max }}
+          disabled={value >= max}
+          onPress={() => onChange(Math.min(max, value + 1))}
+          style={[s.counterButton, value >= max && s.disabled]}
+        >
+          <MaterialIcons name="add" size={20} color={colors.ink} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
-  // Indicateurs de chargement
-  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
-  const [locationPermissionGranted, setLocationPermissionGranted] = useState(false);
-  const [galleryPermissionGranted, setGalleryPermissionGranted] = useState(false);
+export default function CreateListingScreen() {
+  const { t, i18n } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'CreateListing'>>();
+  const propertyId = route.params?.propertyId;
+  const initialSection = route.params?.section;
+  const [section, setSection] = useState<HostListingSection | undefined>(initialSection);
+  const [step, setStep] = useState(initialSection ? SECTION_STEP[initialSection] : 0);
+  const [form, setForm] = useState<NewListingFormData>(createListingForm);
+  const [dirty, setDirty] = useState(false);
+  const [loading, setLoading] = useState(!!propertyId);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [saving, setSaving] = useState<'draft' | 'publish' | null>(null);
+  const [saved, setSaved] = useState<{ id: string; mode: 'draft' | 'publish' } | null>(null);
+  const [amenitiesExpanded, setAmenitiesExpanded] = useState(!!propertyId);
+  const [wasPublished, setWasPublished] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [exitAction, setExitAction] = useState<NavigationAction | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const generation = useRef(0);
+  const busy = useRef(false);
+  const lastSaveMode = useRef<'draft' | 'publish'>('draft');
+  const mediaBusy = useRef(false);
+  const locationBusy = useRef(false);
+  const run = useRef(createListingAction()).current;
+  const mapRef = useRef<PropertyMapHandle>(null);
+  const visibility = useFormKeyboardScroll(step);
+  const { addListing, resetDraft } = useHostListingsStore();
 
-  // Gestion des erreurs de validation
-  const [errors, setErrors] = useState<Partial<Record<keyof NewListingFormData, string>>>({});
-  
-  // Gestion de l'étape actuelle du formulaire (pour un formulaire multi-étapes)
-  const [currentStep, setCurrentStep] = useState(0);
-  const scrollViewRef = useRef<ScrollView>(null);
-  
-  // Demander les permissions au chargement du composant
+  useEffect(
+    () =>
+      onAccountChange(() => {
+        generation.current++;
+        setForm(createListingForm());
+        setDirty(false);
+        setSaved(null);
+        setExitAction(null);
+        setLoadFailed(true);
+      }),
+    [],
+  );
+  const load = useCallback(async () => {
+    const request = ++generation.current;
+    if (!propertyId) return;
+    setLoading(true);
+    setLoadFailed(false);
+    setErrors({});
+    try {
+      const row = await getPropertyById(propertyId);
+      if (!row) throw new Error('Missing property');
+      const loaded = toForm(row);
+      if (request === generation.current) {
+        setForm(loaded);
+        setWasPublished(row.status === 'ACTIVE');
+        setDirty(false);
+        if (row.status === 'PAUSED' && !initialSection) setStep(4);
+      }
+    } catch {
+      if (request === generation.current) setLoadFailed(true);
+    } finally {
+      if (request === generation.current) setLoading(false);
+    }
+  }, [propertyId, initialSection]);
   useEffect(() => {
-    requestLocationPermission();
-    requestGalleryPermission();
-  }, []);
+    resetDraft();
+    setForm(createListingForm());
+    setDirty(false);
+    setSaved(null);
+    setWasPublished(false);
+    setAmenitiesExpanded(!!propertyId);
+    setSection(initialSection);
+    setStep(initialSection ? SECTION_STEP[initialSection] : 0);
+    void load();
+    return () => {
+      generation.current++;
+    };
+  }, [propertyId, initialSection, load, resetDraft]);
 
-  // Demander la permission d'accès à la localisation
-  const requestLocationPermission = async () => {
-    try {
-      if (Platform.OS === 'android') {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-          {
-            title: "Permission de localisation",
-            message: "LocaMap a besoin d'accéder à votre position pour localiser votre annonce.",
-            buttonNeutral: "Demander plus tard",
-            buttonNegative: "Annuler",
-            buttonPositive: "OK"
-          }
-        );
-        
-        setLocationPermissionGranted(granted === PermissionsAndroid.RESULTS.GRANTED);
-      } else {
-        // Sur iOS, on simule que la permission est accordée
-        setLocationPermissionGranted(true);
-      }
-    } catch (err) {
-      console.warn(err);
-    }
+  usePreventRemove(dirty || !!saving, ({ data }) => {
+    if (busy.current) return;
+    Keyboard.dismiss();
+    setExitAction(data.action);
+  });
+  // The committed render has already disabled removal prevention before this
+  // effect sends the intentional return action to the native stack.
+  useEffect(() => {
+    if (!saved || dirty || saving) return;
+    const state = navigation.getState();
+    navigation.dispatch(
+      listingSaveAction(state.routes.slice(0, state.index), saved.id, saved.mode),
+    );
+  }, [dirty, navigation, saved, saving]);
+  const patch = <K extends keyof NewListingFormData>(key: K, value: NewListingFormData[K]) => {
+    if (busy.current || loadFailed || saved) return;
+    setDirty(true);
+    setForm(previous => ({ ...previous, [key]: value }));
+    setErrors(previous => {
+      const next = { ...previous };
+      delete next[key];
+      delete next.submit;
+      return next;
+    });
   };
-
-  // Demander la permission d'accès à la galerie
-  const requestGalleryPermission = async () => {
-    try {
-      if (Platform.OS === 'android') {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
-          {
-            title: "Permission d'accès aux photos",
-            message: "LocaMap a besoin d'accéder à vos photos pour ajouter des images à votre annonce.",
-            buttonNeutral: "Demander plus tard",
-            buttonNegative: "Annuler",
-            buttonPositive: "OK"
-          }
-        );
-        
-        setGalleryPermissionGranted(granted === PermissionsAndroid.RESULTS.GRANTED);
-      } else {
-        // Sur iOS, on simule que la permission est accordée
-        setGalleryPermissionGranted(true);
-      }
-    } catch (err) {
-      console.warn(err);
-    }
+  const changeSection = (next: HostListingSection) => {
+    setSection(next);
+    setStep(SECTION_STEP[next]);
   };
-
-  // Détecter automatiquement la position actuelle
-  const detectCurrentLocation = () => {
-    if (!locationPermissionGranted) {
-      Alert.alert(
-        "Permission requise",
-        "Vous devez autoriser l'accès à la localisation pour utiliser cette fonctionnalité.",
-        [
-          { text: "Annuler", style: "cancel" },
-          { text: "Autoriser", onPress: requestLocationPermission }
-        ]
-      );
+  const back = () => {
+    if (busy.current || saved) return;
+    if (!section && step > 0) {
+      setStep(value => value - 1);
       return;
     }
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.replace('HostDashboard', { screen: 'HostProperties' });
+  };
 
-    setIsLoadingLocation(true);
-
-    // Simuler la géolocalisation (dans une implémentation réelle, nous utiliserions navigator.geolocation)
-    setTimeout(() => {
-      // Coordonnées de Gisenyi (exemple)
-      const latitude = -1.7005;
-      const longitude = 29.2569;
-
-      // Mettre à jour le formulaire avec la position détectée
-      setFormData({
-        ...formData,
-        latitude,
-        longitude,
-        city: "Gisenyi", // Normalement, on ferait un reverse geocoding pour obtenir la ville
-        district: "Centre-ville", // Normalement, on ferait un reverse geocoding pour obtenir le quartier
-        address: "Position actuelle détectée" // Normalement, on ferait un reverse geocoding pour obtenir l'adresse
+  const save = async (mode: 'draft' | 'publish') => {
+    if (saved || loading || loadFailed || busy.current || mediaBusy.current || locationBusy.current)
+      return;
+    const validation = listingValidation(form, mode);
+    if (Object.keys(validation).length) {
+      setErrors(
+        Object.fromEntries(
+          Object.entries(validation).map(([key, value]) => [
+            key,
+            t(`hostFlow.editor.validation.${value}`),
+          ]),
+        ),
+      );
+      setSection(undefined);
+      setStep(4);
+      visibility.scrollRef.current?.scrollTo({ y: 0, animated: false });
+      return;
+    }
+    const request = generation.current;
+    try {
+      await run(
+        async () => {
+          busy.current = true;
+          lastSaveMode.current = mode;
+          setSaving(mode);
+          setErrors({});
+          Keyboard.dismiss();
+          try {
+            return await addListing(form, mode, propertyId);
+          } finally {
+            busy.current = false;
+            setSaving(null);
+          }
+        },
+        id => {
+          if (request !== generation.current) return;
+          setDirty(false);
+          setExitAction(null);
+          setSaved({ id, mode });
+          resetDraft();
+        },
+      );
+    } catch {
+      if (request === generation.current)
+        setErrors(previous => ({ ...previous, submit: t('hostFlow.editor.submitError') }));
+    }
+  };
+  const pickPhotos = async () => {
+    if (mediaBusy.current || busy.current || form.images.length >= 10) return;
+    mediaBusy.current = true;
+    setPicking(true);
+    const request = generation.current;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 10 - form.images.length,
+        quality: 0.85,
       });
-
-      setIsLoadingLocation(false);
-
-      // Nettoyer les erreurs de validation liées à l'adresse
-      if (errors.address || errors.city || errors.district) {
-        setErrors({
-          ...errors,
-          address: undefined,
-          city: undefined,
-          district: undefined
+      if (!result.canceled && request === generation.current) {
+        setDirty(true);
+        setForm(previous => ({
+          ...previous,
+          images: [
+            ...new Set([...previous.images, ...result.assets.map(asset => asset.uri)]),
+          ].slice(0, 10),
+          imageMimeTypes: {
+            ...previous.imageMimeTypes,
+            ...Object.fromEntries(
+              result.assets.map(asset => [asset.uri, asset.mimeType ?? 'image/jpeg']),
+            ),
+          },
+        }));
+        setErrors(previous => {
+          const next = { ...previous };
+          delete next.images;
+          return next;
         });
       }
-
-      Alert.alert("Position détectée", "Votre position actuelle a été utilisée pour l'adresse.");
-    }, 1500);
+    } catch {
+      if (request === generation.current)
+        setErrors(previous => ({ ...previous, images: t('hostFlow.editor.photoError') }));
+    } finally {
+      mediaBusy.current = false;
+      setPicking(false);
+    }
   };
-
-  // Ouvrir la galerie pour sélectionner des images
-  const openGallery = () => {
-    if (!galleryPermissionGranted) {
-      Alert.alert(
-        "Permission requise",
-        "Vous devez autoriser l'accès à la galerie pour utiliser cette fonctionnalité.",
-        [
-          { text: "Annuler", style: "cancel" },
-          { text: "Autoriser", onPress: requestGalleryPermission }
-        ]
-      );
-      return;
-    }
-
-    // Dans une implémentation réelle, on utiliserait launchImageLibrary de react-native-image-picker
-    // Simuler la sélection d'images depuis la galerie
-    Alert.alert(
-      "Galerie de photos",
-      "Sélectionnez une option",
-      [
-        { text: "Annuler", style: "cancel" },
-        { 
-          text: "Prendre une photo", 
-          onPress: () => {
-            // Simulation d'une photo prise avec l'appareil
-            const randomImage = `https://source.unsplash.com/random/800x600?room&sig=${Math.random()}`;
-            handleAddImage(randomImage);
-          } 
-        },
-        { 
-          text: "Choisir depuis la galerie", 
-          onPress: () => {
-            // Simulation de sélection de plusieurs photos
-            const numImages = Math.floor(Math.random() * 3) + 1; // 1 à 3 images
-            for (let i = 0; i < numImages; i++) {
-              const randomImage = `https://source.unsplash.com/random/800x600?apartment&sig=${Math.random()}`;
-              handleAddImage(randomImage);
-            }
-          }
-        }
-      ]
-    );
-  };
-
-  // Valider le formulaire avant soumission
-  const validateForm = () => {
-    const newErrors: Partial<Record<keyof NewListingFormData, string>> = {};
-    
-    // Validation du titre
-    if (!formData.title.trim()) {
-      newErrors.title = 'Le titre est requis';
-    }
-    
-    // Validation de la description
-    if (!formData.description.trim()) {
-      newErrors.description = 'La description est requise';
-    }
-    
-    // Validation du prix
-    if (!formData.price || formData.price <= 0) {
-      newErrors.price = 'Le prix doit être supérieur à zéro';
-    }
-    
-    // Validation de l'adresse
-    if (!formData.address.trim()) {
-      newErrors.address = 'L\'adresse est requise';
-    }
-    
-    // Validation du district/quartier
-    if (!formData.district.trim()) {
-      newErrors.district = 'Le quartier est requis';
-    }
-    
-    // Validation de la taille
-    if (!formData.size || formData.size <= 0) {
-      newErrors.size = 'La taille doit être supérieure à zéro';
-    }
-    
-    // Validation des images (au moins une image requise)
-    if (formData.images.length === 0) {
-      newErrors.images = 'Au moins une image est requise';
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-  
-  // Gérer la soumission du formulaire
-  const handleSubmit = () => {
-    if (validateForm()) {
-      try {
-        // Ajouter la nouvelle annonce
-        addListing(formData);
-        
-        // Afficher une confirmation
-        Alert.alert(
-          'Annonce publiée !',
-          'Votre annonce a été publiée avec succès.',
-          [
-            { 
-              text: 'OK', 
-              onPress: () => navigation.navigate('HostDashboard')
-            }
-          ]
-        );
-      } catch (error) {
-        Alert.alert(
-          'Erreur',
-          'Une erreur est survenue lors de la publication de l\'annonce.',
-          [{ text: 'OK' }]
-        );
+  const detectLocation = async () => {
+    if (locationBusy.current || busy.current) return;
+    locationBusy.current = true;
+    setLocating(true);
+    const request = generation.current;
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (request !== generation.current) return;
+      if (permission.status !== 'granted') {
+        setErrors(previous => ({ ...previous, location: t('createListing.permissionDenied') }));
+        return;
       }
-    } else {
-      // Faire défiler jusqu'à la première erreur
-      Alert.alert(
-        'Formulaire incomplet',
-        'Veuillez remplir tous les champs obligatoires.',
-        [{ text: 'OK' }]
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      if (request !== generation.current) return;
+      const { latitude, longitude } = position.coords;
+      setDirty(true);
+      setForm(previous => ({ ...previous, latitude, longitude }));
+      setErrors(previous => {
+        const next = { ...previous };
+        delete next.location;
+        return next;
+      });
+      mapRef.current?.animateToRegion(
+        { latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 },
+        300,
       );
+      const addresses = await Location.reverseGeocodeAsync({ latitude, longitude });
+      if (request !== generation.current || !addresses[0]) return;
+      const address = addresses[0];
+      setForm(previous => ({
+        ...previous,
+        address: previous.address || address.street || '',
+        district: previous.district || address.subregion || address.district || '',
+        city: address.city || previous.city,
+      }));
+    } catch {
+      if (request === generation.current)
+        setErrors(previous => ({ ...previous, location: t('createListing.locationError') }));
+    } finally {
+      locationBusy.current = false;
+      setLocating(false);
     }
   };
-  
-  // Mettre à jour les valeurs du formulaire
-  const handleChange = (field: keyof NewListingFormData, value: any) => {
-    setFormData({
-      ...formData,
-      [field]: value
-    });
-    
-    // Effacer l'erreur si le champ est complété
-    if (errors[field] && value) {
-      setErrors({
-        ...errors,
-        [field]: undefined
-      });
-    }
-  };
-
-  // Gérer l'ajout d'une image
-  const handleAddImage = (uri: string) => {
-    setFormData({
-      ...formData,
-      images: [...formData.images, uri]
-    });
-    
-    if (errors.images) {
-      setErrors({
-        ...errors,
-        images: undefined
-      });
-    }
-  };
-  
-  // Gérer la suppression d'une image
-  const handleRemoveImage = (index: number) => {
-    const updatedImages = [...formData.images];
-    updatedImages.splice(index, 1);
-    
-    setFormData({
-      ...formData,
-      images: updatedImages
-    });
-    
-    if (updatedImages.length === 0) {
-      setErrors({
-        ...errors,
-        images: 'Au moins une image est requise'
-      });
-    }
-  };
-  
-  // Gérer les commodités
-  const handleToggleAmenity = (amenity: string) => {
-    const updatedAmenities = formData.amenities.includes(amenity)
-      ? formData.amenities.filter(a => a !== amenity)
-      : [...formData.amenities, amenity];
-    
-    setFormData({
-      ...formData,
-      amenities: updatedAmenities
-    });
-  };
-  
-  // Structure de base du composant
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      
-      {/* Header avec bouton de retour */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <MaterialIcons name="arrow-back" size={24} color="#222222" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Créer une annonce</Text>
-        <View style={styles.headerRight} />
-      </View>
-      
-      {/* Contenu principal avec le formulaire */}
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
-      >
-        <ScrollView
-          ref={scrollViewRef}
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Section des informations de base */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Informations de base</Text>
-            
-            {/* Type de propriété */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Type de propriété</Text>
-              <SegmentedButtons
-                value={formData.type}
-                onValueChange={(value) => handleChange('type', value)}
-                buttons={PROPERTY_TYPES.map(type => ({
-                  value: type.value,
-                  label: type.label,
-                }))}
-                style={styles.segmentedButtons}
-              />
-            </View>
-            
-            {/* Titre */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Titre de l'annonce</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.title}
-                onChangeText={(text) => handleChange('title', text)}
-                placeholder="Ex: Bel appartement moderne au centre-ville"
-                outlineColor={errors.title ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.title ? theme.colors.error : theme.colors.primary}
-                style={styles.input}
-              />
-              {errors.title && <HelperText type="error">{errors.title}</HelperText>}
-            </View>
-            
-            {/* Description */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Description</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.description}
-                onChangeText={(text) => handleChange('description', text)}
-                placeholder="Décrivez votre logement en détail..."
-                multiline
-                numberOfLines={4}
-                outlineColor={errors.description ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.description ? theme.colors.error : theme.colors.primary}
-                style={[styles.input, styles.textArea]}
-              />
-              {errors.description && <HelperText type="error">{errors.description}</HelperText>}
-            </View>
-          </View>
-          
-          {/* Section de la localisation */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Localisation</Text>
-            
-            {/* Bouton de détection de position */}
-            <TouchableOpacity
-              style={styles.locationButton}
-              onPress={detectCurrentLocation}
-              disabled={isLoadingLocation}
-            >
-              <MaterialIcons name="my-location" size={18} color="#FF5A5F" />
-              <Text style={styles.locationButtonText}>
-                {isLoadingLocation ? "Détection en cours..." : "Utiliser ma position actuelle"}
-              </Text>
-              {isLoadingLocation && (
-                <ActivityIndicator size="small" color="#FF5A5F" style={{ marginLeft: 8 }} />
-              )}
-            </TouchableOpacity>
-            
-            {/* Ville */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Ville</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.city}
-                onChangeText={(text) => handleChange('city', text)}
-                placeholder="Ex: Gisenyi"
-                outlineColor={errors.city ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.city ? theme.colors.error : theme.colors.primary}
-                style={styles.input}
-              />
-              {errors.city && <HelperText type="error">{errors.city}</HelperText>}
-            </View>
-            
-            {/* Quartier / District */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Quartier</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.district}
-                onChangeText={(text) => handleChange('district', text)}
-                placeholder="Ex: Centre-ville, Rubavu, etc."
-                outlineColor={errors.district ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.district ? theme.colors.error : theme.colors.primary}
-                style={styles.input}
-              />
-              {errors.district && <HelperText type="error">{errors.district}</HelperText>}
-            </View>
-            
-            {/* Adresse */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Adresse</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.address}
-                onChangeText={(text) => handleChange('address', text)}
-                placeholder="Ex: 45 Rue du Commerce"
-                outlineColor={errors.address ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.address ? theme.colors.error : theme.colors.primary}
-                style={styles.input}
-              />
-              {errors.address && <HelperText type="error">{errors.address}</HelperText>}
-            </View>
-          </View>
-          
-          {/* Section des détails et du prix */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Détails et prix</Text>
-            
-            {/* Nombre de chambres */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Nombre de chambres</Text>
-              <View style={styles.counterContainer}>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => handleChange('bedrooms', Math.max(1, formData.bedrooms - 1))}
-                >
-                  <MaterialIcons name="remove" size={20} color="#222222" />
-                </TouchableOpacity>
-                <Text style={styles.counterValue}>{formData.bedrooms}</Text>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => handleChange('bedrooms', formData.bedrooms + 1)}
-                >
-                  <MaterialIcons name="add" size={20} color="#222222" />
-                </TouchableOpacity>
-              </View>
-            </View>
-            
-            {/* Nombre de salles de bains */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Nombre de salles de bain</Text>
-              <View style={styles.counterContainer}>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => handleChange('bathrooms', Math.max(1, formData.bathrooms - 1))}
-                >
-                  <MaterialIcons name="remove" size={20} color="#222222" />
-                </TouchableOpacity>
-                <Text style={styles.counterValue}>{formData.bathrooms}</Text>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => handleChange('bathrooms', formData.bathrooms + 1)}
-                >
-                  <MaterialIcons name="add" size={20} color="#222222" />
-                </TouchableOpacity>
-              </View>
-            </View>
-            
-            {/* Superficie */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Superficie (m²)</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.size ? formData.size.toString() : ''}
-                onChangeText={(text) => handleChange('size', parseInt(text) || 0)}
-                placeholder="Ex: 85"
-                keyboardType="numeric"
-                outlineColor={errors.size ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.size ? theme.colors.error : theme.colors.primary}
-                style={styles.input}
-                right={<TextInput.Affix text="m²" />}
-              />
-              {errors.size && <HelperText type="error">{errors.size}</HelperText>}
-            </View>
-            
-            {/* Prix */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Prix par mois</Text>
-              <TextInput
-                mode="outlined"
-                value={formData.price ? formData.price.toString() : ''}
-                onChangeText={(text) => handleChange('price', parseInt(text) || 0)}
-                placeholder="Ex: 75000"
-                keyboardType="numeric"
-                outlineColor={errors.price ? theme.colors.error : '#CCCCCC'}
-                activeOutlineColor={errors.price ? theme.colors.error : theme.colors.primary}
-                style={styles.input}
-                right={<TextInput.Affix text="RWF" />}
-              />
-              {errors.price && <HelperText type="error">{errors.price}</HelperText>}
-            </View>
-            
-            {/* Nombre maximal d'invités */}
-            <View style={styles.formGroup}>
-              <Text style={styles.label}>Nombre maximal d'invités</Text>
-              <View style={styles.counterContainer}>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => handleChange('maxGuests', Math.max(1, formData.maxGuests - 1))}
-                >
-                  <MaterialIcons name="remove" size={20} color="#222222" />
-                </TouchableOpacity>
-                <Text style={styles.counterValue}>{formData.maxGuests}</Text>
-                <TouchableOpacity
-                  style={styles.counterButton}
-                  onPress={() => handleChange('maxGuests', formData.maxGuests + 1)}
-                >
-                  <MaterialIcons name="add" size={20} color="#222222" />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-          
-          {/* Section des commodités */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Commodités</Text>
-            <Text style={styles.sectionDescription}>
-              Sélectionnez les commodités disponibles dans votre logement
-            </Text>
-            
-            <View style={styles.amenitiesContainer}>
-              {AMENITIES.map((amenity) => (
-                <TouchableOpacity
-                  key={amenity.value}
-                  style={[
-                    styles.amenityItem,
-                    formData.amenities.includes(amenity.value) && styles.amenityItemSelected
-                  ]}
-                  onPress={() => handleToggleAmenity(amenity.value)}
-                >
-                  <Text style={[
-                    styles.amenityText,
-                    formData.amenities.includes(amenity.value) && styles.amenityTextSelected
-                  ]}>
-                    {amenity.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-          
-          {/* Section des règles */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Règles du logement</Text>
-            
-            {/* Fumeurs acceptés */}
-            <View style={styles.checkboxContainer}>
-              <Checkbox
-                status={formData.smokingAllowed ? 'checked' : 'unchecked'}
-                onPress={() => handleChange('smokingAllowed', !formData.smokingAllowed)}
-                color="#FF5A5F"
-              />
-              <Text style={styles.checkboxLabel}>Fumeurs acceptés</Text>
-            </View>
-            
-            {/* Animaux acceptés */}
-            <View style={styles.checkboxContainer}>
-              <Checkbox
-                status={formData.petsAllowed ? 'checked' : 'unchecked'}
-                onPress={() => handleChange('petsAllowed', !formData.petsAllowed)}
-                color="#FF5A5F"
-              />
-              <Text style={styles.checkboxLabel}>Animaux acceptés</Text>
-            </View>
-          </View>
-          
-          {/* Section des photos */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Photos</Text>
-            <Text style={styles.sectionDescription}>
-              Ajoutez des photos de votre logement (min. 1 photo)
-            </Text>
-            
-            {errors.images && <HelperText type="error">{errors.images}</HelperText>}
-            
-            <View style={styles.imagesContainer}>
-              {/* Afficher les images téléchargées */}
-              {formData.images.map((image, index) => (
-                <View key={index} style={styles.imagePreviewContainer}>
-                  <Image source={{ uri: image }} style={styles.imagePreview} />
-                  <TouchableOpacity
-                    style={styles.removeImageButton}
-                    onPress={() => handleRemoveImage(index)}
-                  >
-                    <MaterialIcons name="close" size={20} color="#FFFFFF" />
-                  </TouchableOpacity>
-                </View>
-              ))}
-              
-              {/* Bouton pour ajouter une image (mise à jour pour utiliser la galerie) */}
-              <TouchableOpacity
-                style={styles.addImageButton}
-                onPress={openGallery}
-              >
-                <MaterialIcons name="photo-library" size={24} color="#555555" />
-                <Text style={styles.addImageText}>Galerie</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-      
-      {/* Bouton de soumission en bas de l'écran */}
-      <View style={styles.bottomBar}>
-        <Button
-          mode="contained"
-          style={styles.publishButton}
-          labelStyle={styles.publishButtonLabel}
-          onPress={handleSubmit}
-        >
-          Publier l'annonce
-        </Button>
-      </View>
-    </SafeAreaView>
+  const field = (
+    key: 'title' | 'description' | 'address' | 'district' | 'city',
+    label: string,
+    multiline = false,
+  ) => (
+    <Field
+      key={key}
+      label={label}
+      value={form[key]}
+      onChangeText={value => patch(key, value)}
+      error={errors[key]}
+      multiline={multiline}
+      visibility={visibility}
+    />
   );
-};
+  const numericField = (key: 'price' | 'size', label: string) => (
+    <Field
+      label={label}
+      value={form[key] ? String(form[key]) : ''}
+      numeric
+      onChangeText={value => patch(key, Number(value.replace(/[^0-9]/g, '')) || 0)}
+      error={errors[key]}
+      visibility={visibility}
+    />
+  );
+  const renderInformation = () => (
+    <>
+      {field('title', t('createListing.titleLabel'))}
+      <Text style={s.sectionLabel}>{t('createListing.stepType')}</Text>
+      <View style={s.options}>
+        {TYPES.map(([value, label, icon]) => (
+          <Pressable
+            key={value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: form.type === value }}
+            onPress={() => patch('type', value)}
+            style={[s.option, form.type === value && s.selected]}
+          >
+            <MaterialIcons
+              name={icon}
+              size={22}
+              color={form.type === value ? colors.primary : colors.inkSubtle}
+            />
+            <Text style={s.optionText}>{t(`createListing.${label}`)}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.sectionLabel}>{t('createListing.accomTypeLabel')}</Text>
+      {ACCOMMODATION.map(([value, label, hint]) => (
+        <Pressable
+          key={value}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: form.accommodationType === value }}
+          onPress={() => patch('accommodationType', value)}
+          style={[s.accommodation, form.accommodationType === value && s.selected]}
+        >
+          <MaterialIcons
+            name={
+              form.accommodationType === value ? 'radio-button-checked' : 'radio-button-unchecked'
+            }
+            size={22}
+            color={colors.primary}
+          />
+          <View style={s.grow}>
+            <Text style={s.label}>{t(`createListing.${label}`)}</Text>
+            <Text style={hostStyles.muted}>{t(`createListing.${hint}`)}</Text>
+          </View>
+        </Pressable>
+      ))}
+      <Text style={s.sectionLabel}>{t('createListing.capacityLabel')}</Text>
+      <Counter
+        label={t('createListing.bedroomsLabel')}
+        value={form.bedrooms}
+        onChange={value => patch('bedrooms', value)}
+        max={20}
+      />
+      <Counter
+        label={t('createListing.bathroomsLabel')}
+        value={form.bathrooms}
+        onChange={value => patch('bathrooms', value)}
+        max={20}
+      />
+      <Counter
+        label={t('hostFlow.editor.guests')}
+        value={form.maxGuests}
+        min={1}
+        onChange={value => patch('maxGuests', value)}
+      />
+      {numericField('size', t('hostFlow.editor.size'))}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: amenitiesExpanded }}
+        onPress={() => setAmenitiesExpanded(expanded => !expanded)}
+        style={s.amenitiesToggle}
+      >
+        <View style={s.grow}>
+          <Text style={s.label}>{t('hostFlow.editor.optionalAmenities')}</Text>
+          <Text style={hostStyles.muted}>
+            {t('hostFlow.editor.amenitiesSelected', { count: form.amenities.length })}
+          </Text>
+        </View>
+        <MaterialIcons
+          name={amenitiesExpanded ? 'expand-less' : 'expand-more'}
+          size={24}
+          color={colors.ink}
+        />
+      </Pressable>
+      {amenitiesExpanded && (
+        <View style={s.options}>
+          {AMENITIES.map(([key, label]) => (
+            <Pressable
+              key={key}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: form.amenities.includes(key) }}
+              onPress={() =>
+                patch(
+                  'amenities',
+                  form.amenities.includes(key)
+                    ? form.amenities.filter(item => item !== key)
+                    : [...form.amenities, key],
+                )
+              }
+              style={[s.option, form.amenities.includes(key) && s.selected]}
+            >
+              <MaterialIcons
+                name={form.amenities.includes(key) ? 'check-box' : 'check-box-outline-blank'}
+                size={20}
+                color={colors.primary}
+              />
+              <Text style={s.optionText}>{t(`createListing.${label}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </>
+  );
+  const renderLocation = () => (
+    <>
+      <HostButton
+        variant="secondary"
+        icon="my-location"
+        label={t('createListing.locateBtn')}
+        busy={locating}
+        onPress={() => void detectLocation()}
+      />
+      {errors.location && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {errors.location}
+        </Text>
+      )}
+      <View style={s.map}>
+        <PropertyMap
+          ref={mapRef}
+          style={s.fill}
+          initialRegion={
+            form.latitude != null && form.longitude != null
+              ? { ...GISENYI, latitude: form.latitude, longitude: form.longitude }
+              : GISENYI
+          }
+          markers={
+            form.latitude != null && form.longitude != null
+              ? [
+                  {
+                    id: 'listing',
+                    latitude: form.latitude,
+                    longitude: form.longitude,
+                    draggable: true,
+                  },
+                ]
+              : []
+          }
+          onMapPress={({ latitude, longitude }) => {
+            patch('latitude', latitude);
+            patch('longitude', longitude);
+            setErrors(previous => {
+              const next = { ...previous };
+              delete next.location;
+              return next;
+            });
+          }}
+          onMarkerDragEnd={(_id, { latitude, longitude }) => {
+            patch('latitude', latitude);
+            patch('longitude', longitude);
+          }}
+        />
+      </View>
+      <Text style={hostStyles.muted}>{t('createListing.mapHint')}</Text>
+      {field('district', t('createListing.quarterLabel'))}
+      {field('address', t('createListing.addressLabel'))}
+      {field('city', t('createListing.cityLabel'))}
+    </>
+  );
+  const renderPhotos = () => (
+    <>
+      {field('description', t('createListing.descriptionLabel'), true)}
+      <Text style={s.sectionLabel}>
+        {t('createListing.photosLabel')} ({form.images.length}/10)
+      </Text>
+      <Text style={hostStyles.muted}>{t('createListing.photoHint')}</Text>
+      {errors.images && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {errors.images}
+        </Text>
+      )}
+      <View style={s.photos}>
+        {form.images.map((uri, index) => (
+          <View key={uri} style={s.photoItem}>
+            <View style={s.photoFrame}>
+              <Image source={{ uri }} style={s.fill} />
+              <Pressable
+                style={s.removePhoto}
+                accessibilityRole="button"
+                accessibilityLabel={t('hostFlow.editor.removePhoto', { number: index + 1 })}
+                onPress={() =>
+                  patch(
+                    'images',
+                    form.images.filter(image => image !== uri),
+                  )
+                }
+              >
+                <MaterialIcons name="close" size={22} color={colors.white} />
+              </Pressable>
+            </View>
+            {index === 0 ? (
+              <Text style={s.coverText}>{t('createListing.photoCover')}</Text>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                style={s.coverAction}
+                onPress={() =>
+                  patch('images', [uri, ...form.images.filter(image => image !== uri)])
+                }
+              >
+                <Text style={s.coverText}>{t('hostFlow.editor.makeCover')}</Text>
+              </Pressable>
+            )}
+          </View>
+        ))}
+      </View>
+      {form.images.length < 10 && (
+        <HostButton
+          variant="secondary"
+          icon="add-photo-alternate"
+          label={t('createListing.photoAdd')}
+          busy={picking}
+          onPress={() => void pickPhotos()}
+        />
+      )}
+    </>
+  );
+  const renderPricing = () => (
+    <>
+      {numericField('price', `${t('createListing.priceLabel')} (RWF)`)}
+      <Counter
+        label={t('createListing.depositMonths')}
+        value={form.depositMonths ?? 1}
+        min={0}
+        max={12}
+        onChange={value => patch('depositMonths', value)}
+      />
+      <Counter
+        label={t('hostFlow.editor.minimumMonths')}
+        value={form.minDurationMonths ?? 1}
+        min={1}
+        max={120}
+        onChange={value => patch('minDurationMonths', value)}
+      />
+      <Counter
+        label={t('hostFlow.editor.noticeDays')}
+        value={form.noticePeriodDays ?? 30}
+        min={0}
+        max={365}
+        onChange={value => patch('noticePeriodDays', value)}
+      />
+    </>
+  );
+  const renderRules = () => (
+    <View>
+      {RULES.map(([key, label, hint]) => (
+        <View key={key} style={s.rule}>
+          <View style={s.grow}>
+            <Text style={s.label}>{t(`createListing.${label}`)}</Text>
+            <Text style={hostStyles.muted}>{t(`createListing.${hint}`)}</Text>
+          </View>
+          <Switch
+            accessibilityLabel={t(`createListing.${label}`)}
+            value={!!form[key]}
+            onValueChange={value => patch(key, value)}
+            trackColor={{ false: colors.borderMid, true: colors.primary }}
+            thumbColor={colors.white}
+          />
+        </View>
+      ))}
+    </View>
+  );
+  const missing = t('hostFlow.editor.missing');
+  const price = form.price
+    ? `${new Intl.NumberFormat(i18n.language).format(form.price)} RWF ${t('hostFlow.listings.monthly')}`
+    : missing;
+  const renderReview = () => (
+    <>
+      {Object.keys(errors).some(key => key !== 'submit') && (
+        <HostNotice tone="error" message={t('hostFlow.editor.validationError')} />
+      )}
+      {form.images[0] && <Image source={{ uri: form.images[0] }} style={s.reviewImage} />}
+      <HostRow
+        title={t('hostFlow.listings.information')}
+        description={`${form.title || missing}\n${t('hostFlow.listings.informationSummary', { bedrooms: form.bedrooms, bathrooms: form.bathrooms })}`}
+        onPress={() => changeSection('information')}
+      />
+      {errors.title && <Text style={s.error}>{errors.title}</Text>}
+      <HostRow
+        title={t('hostFlow.listings.location')}
+        description={[form.address, form.district, form.city].filter(Boolean).join(', ') || missing}
+        onPress={() => changeSection('location')}
+      />
+      {['address', 'district', 'city', 'location']
+        .filter(key => errors[key])
+        .map(key => (
+          <Text key={key} style={s.error}>
+            {errors[key]}
+          </Text>
+        ))}
+      <HostRow
+        title={t('hostFlow.editor.photos')}
+        description={`${t('hostFlow.listings.photosCount', { count: form.images.length })}\n${form.description || missing}`}
+        onPress={() => changeSection('photos')}
+      />
+      {['description', 'images']
+        .filter(key => errors[key])
+        .map(key => (
+          <Text key={key} style={s.error}>
+            {errors[key]}
+          </Text>
+        ))}
+      <HostRow
+        title={t('hostFlow.listings.pricing')}
+        description={`${price}\n${t('hostFlow.listings.rulesSummary', { duration: form.minDurationMonths ?? 1, notice: form.noticePeriodDays ?? 30 })}`}
+        onPress={() => changeSection('pricing')}
+      />
+      {errors.price && <Text style={s.error}>{errors.price}</Text>}
+      <HostRow
+        title={t('hostFlow.listings.rules')}
+        description={RULES.map(
+          ([key, label]) =>
+            `${t(`createListing.${label}`)} : ${t(form[key] ? 'common.yes' : 'common.no')}`,
+        ).join('\n')}
+        onPress={() => changeSection('rules')}
+      />
+    </>
+  );
+  const content =
+    step === 4 ? (
+      renderReview()
+    ) : step === 0 ? (
+      renderInformation()
+    ) : step === 1 ? (
+      renderLocation()
+    ) : step === 2 ? (
+      renderPhotos()
+    ) : (
+      <>
+        {section !== 'rules' && renderPricing()}
+        {section !== 'pricing' && (
+          <>
+            <Text style={s.sectionLabel}>{t('hostFlow.editor.rules')}</Text>
+            {renderRules()}
+          </>
+        )}
+      </>
+    );
+  const stage = step === 4 ? 'review' : section === 'rules' ? 'rules' : STEPS[step];
+  const blocked = !!saved || !!saving || loading || loadFailed || picking || locating;
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
+  return (
+    <HostPage scroll={false}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.flex}>
+        <View
+          ref={visibility.viewportRef}
+          collapsable={false}
+          onLayout={visibility.reveal}
+          style={s.flex}
+        >
+          <ScrollView
+            ref={visibility.scrollRef}
+            onScroll={event => visibility.onScroll(event.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={s.content}
+          >
+            <HostHeader
+              title={t(propertyId ? 'hostFlow.editor.editTitle' : 'hostFlow.editor.title')}
+              onBack={back}
+            />
+            <>
+              {loading ? (
+                <ContentSkeleton variant="form" count={4} />
+              ) : loadFailed ? (
+                <HostNotice
+                  tone="error"
+                  message={t('hostFlow.editor.loadError')}
+                  onRetry={() => void load()}
+                />
+              ) : (
+                <>
+                  {!section && step < 4 && (
+                    <Text style={s.progress}>
+                      {t('hostFlow.editor.step', { current: step + 1, total: 4 })}
+                    </Text>
+                  )}
+                  <Text accessibilityRole="header" style={hostStyles.section}>
+                    {t(`hostFlow.editor.${stage}`)}
+                  </Text>
+                  {stage !== 'rules' && (
+                    <Text style={s.hint}>{t(`hostFlow.editor.${stage}Hint`)}</Text>
+                  )}
+                  {wasPublished && <HostNotice tone="info" message={t('hostFlow.editor.editHint')} />}
+                  <View pointerEvents={saving || saved ? 'none' : 'auto'} style={s.fields}>
+                    {content}
+                  </View>
+                  {errors.submit && (
+                    <HostNotice
+                      tone="error"
+                      message={errors.submit}
+                      onRetry={() => void save(lastSaveMode.current)}
+                    />
+                  )}
+                  <View style={s.actions}>
+                    {step === 4 ? (
+                      <HostButton
+                        label={t('hostFlow.editor.publish')}
+                        busy={saving === 'publish'}
+                        disabled={blocked && saving !== 'publish'}
+                        onPress={() => void save('publish')}
+                      />
+                    ) : (
+                      <HostButton
+                        label={t(
+                          section || step === 3
+                            ? 'hostFlow.editor.reviewButton'
+                            : 'hostFlow.editor.next',
+                        )}
+                        disabled={blocked}
+                        onPress={() => {
+                          setStep(section || step === 3 ? 4 : step + 1);
+                          setSection(undefined);
+                        }}
+                      />
+                    )}
+                    <HostButton
+                      variant="secondary"
+                      label={t('hostFlow.editor.saveQuit')}
+                      busy={saving === 'draft' && !exitAction}
+                      disabled={blocked}
+                      onPress={() => void save('draft')}
+                    />
+                    {!propertyId && (
+                      <Text style={hostStyles.muted}>{t('hostFlow.editor.draftHint')}</Text>
+                    )}
+                  </View>
+                </>
+              )}
+            </>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+      <Modal
+        visible={!!exitAction}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!busy.current) setExitAction(null);
+        }}
+      >
+        <View style={s.backdrop}>
+          <View accessibilityViewIsModal style={s.dialog}>
+            <ScrollView contentContainerStyle={s.dialogContent} keyboardShouldPersistTaps="handled">
+              <Text style={hostStyles.title}>{t('hostFlow.editor.exitTitle')}</Text>
+              <Text style={hostStyles.body}>{t('hostFlow.editor.exitHint')}</Text>
+              {errors.submit && <HostNotice tone="error" message={errors.submit} />}
+              <HostButton
+                label={t('hostFlow.editor.saveQuit')}
+                busy={!!saving}
+                onPress={() => void save('draft')}
+              />
+              <HostButton
+                variant="secondary"
+                label={t('hostFlow.editor.stay')}
+                disabled={!!saving}
+                onPress={() => setExitAction(null)}
+              />
+              <HostButton
+                variant="quiet"
+                label={t('hostFlow.editor.discard')}
+                disabled={!!saving}
+                onPress={() => {
+                  const action = exitAction;
+                  setDirty(false);
+                  setExitAction(null);
+                  if (action) navigation.dispatch(action);
+                }}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </HostPage>
+  );
+}
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  grow: { flex: 1, minWidth: 0 },
+  fill: { width: '100%', height: '100%' },
+  content: {
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+    flexGrow: 1,
   },
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
-  },
-  backButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#222222',
-  },
-  headerRight: {
-    width: 40,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 100,
-  },
-  bottomBar: {
-    padding: 16,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#EEEEEE',
-  },
-  publishButton: {
-    backgroundColor: '#FF5A5F',
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  publishButtonLabel: {
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 16,
-    color: '#222222',
-  },
-  formGroup: {
-    marginBottom: 16,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 8,
-    color: '#222222',
-  },
+  progress: { color: colors.primaryDark, fontSize: 14, fontWeight: '600', marginBottom: 10 },
+  hint: { color: colors.inkSubtle, fontSize: 16, lineHeight: 24, marginTop: 8, marginBottom: 24 },
+  fields: { gap: 16 },
+  field: { gap: 8, marginTop: 4 },
+  label: { fontSize: 16, fontWeight: '500', lineHeight: 23, color: colors.ink },
   input: {
-    backgroundColor: '#FFFFFF',
+    minHeight: 54,
+    borderWidth: 1,
+    borderColor: colors.borderMid,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    color: colors.ink,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 16,
   },
-  textArea: {
-    minHeight: 100,
+  multiline: { minHeight: 150 },
+  invalid: { borderColor: colors.error },
+  error: { color: colors.error, fontSize: 14, lineHeight: 21, marginVertical: 4 },
+  sectionLabel: {
+    fontSize: 18,
+    fontWeight: '600',
+    lineHeight: 26,
+    color: colors.ink,
+    marginTop: 16,
   },
-  segmentedButtons: {
-    marginBottom: 8,
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  option: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.borderMid,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    maxWidth: '100%',
   },
-  counterContainer: {
+  optionText: { fontSize: 15, color: colors.ink, flexShrink: 1 },
+  selected: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+  accommodation: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  counter: {
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    marginTop: 8,
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
   },
+  counterControls: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   counterButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F0F0F0',
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.borderMid,
   },
   counterValue: {
+    minWidth: 32,
+    textAlign: 'center',
     fontSize: 16,
-    fontWeight: '500',
-    marginHorizontal: 16,
+    color: colors.ink,
+    fontWeight: '600',
   },
-  amenitiesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  amenityItem: {
-    padding: 8,
-    borderWidth: 1,
-    borderColor: '#CCCCCC',
-    borderRadius: 8,
-    margin: 4,
-  },
-  amenityItemSelected: {
-    backgroundColor: '#FF5A5F',
-  },
-  amenityText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#222222',
-  },
-  amenityTextSelected: {
-    color: '#FFFFFF',
-  },
-  checkboxContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  checkboxLabel: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginLeft: 8,
-    color: '#222222',
-  },
-  imagesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  imagePreviewContainer: {
-    width: Dimensions.get('window').width / 3,
-    height: Dimensions.get('window').width / 3,
-    margin: 4,
-  },
-  imagePreview: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 8,
-  },
-  removeImageButton: {
+  disabled: { opacity: 0.4 },
+  map: { height: 260, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.surfaceSunken },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  photoItem: { width: 124 },
+  photoFrame: { width: 124, height: 124, borderRadius: 10, overflow: 'hidden' },
+  removePhoto: {
     position: 'absolute',
     top: 4,
     right: 4,
-    padding: 4,
-    borderRadius: 18,
-    backgroundColor: '#FF5A5F',
-  },
-  addImageButton: {
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#CCCCCC',
-    borderRadius: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.7)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addImageText: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginTop: 8,
-    color: '#222222',
+  coverAction: { minHeight: 44, justifyContent: 'center' },
+  coverText: { color: colors.primaryDark, fontSize: 14, lineHeight: 20, paddingVertical: 8 },
+  rule: {
+    flexDirection: 'row',
+    gap: 16,
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
   },
-  sectionDescription: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 16,
-    color: '#222222',
-  },
-  locationButton: {
+  reviewImage: { width: '100%', aspectRatio: 1.8, borderRadius: 12 },
+  actions: { gap: 12, paddingTop: 32 },
+  amenitiesToggle: {
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    backgroundColor: '#F8F8F8',
-    borderRadius: 8,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
+    gap: 12,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
   },
-  locationButtonText: {
-    marginLeft: 8,
-    color: '#333333',
-    fontWeight: '500',
+  skeleton: { height: 250, borderRadius: 12, backgroundColor: colors.border },
+  backdrop: {
+    flex: 1,
+    padding: 20,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  dialog: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '90%',
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+  },
+  dialogContent: { padding: 24, gap: 18 },
 });
-
-export default CreateListingScreen; 

@@ -29,7 +29,7 @@ const DEFAULT_PREFERENCES: Omit<PreferencesState, 'setLanguage' | 'setCurrency' 
 
 // Fonction utilitaire pour obtenir la langue du système
 const getSystemLanguage = (): Language => {
-  const deviceLocale = Localization.locale.slice(0, 2);
+  const deviceLocale = ((Localization as any).locale || (Localization.getLocales?.()[0]?.languageCode) || 'fr').slice(0, 2);
   
   // Vérifier si la langue est supportée, sinon utiliser français par défaut
   switch (deviceLocale) {
@@ -62,12 +62,12 @@ export const usePreferences = create<PreferencesState>()(
       ...DEFAULT_PREFERENCES,
 
       setLanguage: async (language) => {
-        return new Promise<void>((resolve) => {
-          set({ language });
-          // Synchroniser avec i18n
-          updateI18nLanguage(language);
-          setTimeout(resolve, 50);
-        });
+        set({ language });
+        // Persiste dans la clé lue par initializeLanguage() au prochain démarrage
+        await AsyncStorage.setItem('@locamap:language', language);
+        if (i18n && typeof i18n.changeLanguage === 'function') {
+          await i18n.changeLanguage(language);
+        }
       },
       
       setCurrency: async (currency) => {

@@ -1,8 +1,32 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, TextInput as RNTextInput, TextInputProps } from 'react-native';
-import { Text, TouchableRipple } from 'react-native-paper';
+import React, { forwardRef, useState } from 'react';
+import {
+  StyleSheet,
+  View,
+  TextInput as RNTextInput,
+  TextInputProps,
+  TouchableOpacity,
+  Text,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Animated } from 'react-native';
+import { colors } from '../theme';
+
+const T = {
+  labelDefault: colors.inkMid,
+  labelFocus: colors.primary,
+  labelError: colors.error,
+  borderDefault: colors.borderMid,
+  borderFocus: colors.primary,
+  borderError: colors.error,
+  bgDefault: colors.background,
+  bgFocus: colors.surface,
+  bgError: '#FDF2EF',
+  iconDefault: colors.inkSubtle,
+  iconFocus: colors.primary,
+  iconError: colors.error,
+  inputText: colors.ink,
+  placeholder: colors.inkSubtle,
+  errorText: colors.error,
+};
 
 interface TextInputFieldProps extends TextInputProps {
   label: string;
@@ -12,140 +36,126 @@ interface TextInputFieldProps extends TextInputProps {
   touched?: boolean;
 }
 
-const TextInputField = ({
-  label,
-  error,
-  icon,
-  secureTextEntry = false,
-  touched,
-  ...props
-}: TextInputFieldProps) => {
-  const [isFocused, setIsFocused] = useState(false);
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const animatedOpacity = new Animated.Value(0);
-  
-  React.useEffect(() => {
-    Animated.timing(animatedOpacity, {
-      toValue: isFocused || props.value ? 1 : 0.7,
-      duration: 150,
-      useNativeDriver: true,
-    }).start();
-  }, [isFocused, props.value]);
+const TextInputField = forwardRef<RNTextInput, TextInputFieldProps>(
+  ({ label, error, icon, secureTextEntry = false, touched, onFocus, onBlur, ...props }, ref) => {
+    const [isFocused, setIsFocused] = useState(false);
+    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-  const togglePasswordVisibility = () => {
-    setIsPasswordVisible(!isPasswordVisible);
-  };
+    const showError = !!(error && touched);
+    const labelColor = showError ? T.labelError : isFocused ? T.labelFocus : T.labelDefault;
+    const borderColor = showError ? T.borderError : isFocused ? T.borderFocus : T.borderDefault;
+    const bgColor = showError ? T.bgError : isFocused ? T.bgFocus : T.bgDefault;
+    const iconColor = showError ? T.iconError : isFocused ? T.iconFocus : T.iconDefault;
 
-  return (
-    <View style={styles.container}>
-      <Text style={[
-        styles.label, 
-        isFocused && styles.focusedLabel,
-        error && touched && styles.errorLabel
-      ]}>
-        {label}
-      </Text>
-      
-      <View style={[
-        styles.inputContainer,
-        isFocused && styles.focusedContainer,
-        error && touched && styles.errorContainer
-      ]}>
-        {icon && (
-          <Animated.View style={{ opacity: animatedOpacity }}>
+    return (
+      <View style={styles.container}>
+        <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
+
+        <View style={[styles.inputContainer, { borderColor, backgroundColor: bgColor }]}>
+          {icon && (
             <MaterialCommunityIcons
-              name={icon}
+              name={icon as any}
               size={20}
-              color={error && touched ? '#FF5252' : isFocused ? '#4F46E5' : '#9E9E9E'}
+              color={iconColor}
               style={styles.icon}
             />
-          </Animated.View>
-        )}
-        
-        <RNTextInput
-          style={styles.input}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          placeholderTextColor="#666666"
-          secureTextEntry={secureTextEntry && !isPasswordVisible}
-          selectionColor="#4F46E5"
-          {...props}
-        />
-        
-        {secureTextEntry && (
-          <TouchableRipple
-            onPress={togglePasswordVisibility}
-            rippleColor="rgba(79, 70, 229, 0.2)"
-            style={styles.toggleButton}
-          >
-            <MaterialCommunityIcons
-              name={isPasswordVisible ? 'eye-off' : 'eye'}
-              size={22}
-              color="#9E9E9E"
-            />
-          </TouchableRipple>
+          )}
+
+          <RNTextInput
+            ref={ref}
+            style={styles.input}
+            onFocus={e => {
+              setIsFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={e => {
+              setIsFocused(false);
+              onBlur?.(e);
+            }}
+            placeholderTextColor={T.placeholder}
+            secureTextEntry={secureTextEntry && !isPasswordVisible}
+            selectionColor={T.borderFocus}
+            accessibilityLabel={label}
+            {...props}
+          />
+
+          {secureTextEntry && (
+            <TouchableOpacity
+              onPress={() => setIsPasswordVisible(v => !v)}
+              style={styles.toggleButton}
+              accessibilityRole="button"
+              accessibilityLabel={isPasswordVisible ? 'Masquer' : 'Afficher'}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <MaterialCommunityIcons
+                name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+                size={22}
+                color={T.iconDefault}
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {showError && (
+          <View style={styles.errorRow}>
+            <MaterialCommunityIcons name="alert-circle-outline" size={13} color={T.errorText} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
         )}
       </View>
-      
-      {error && touched && <Text style={styles.errorText}>{error}</Text>}
-    </View>
-  );
-};
+    );
+  },
+);
+
+TextInputField.displayName = 'TextInputField';
+
+export default TextInputField;
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
+    marginBottom: 18,
     width: '100%',
   },
   label: {
     fontSize: 14,
-    marginBottom: 6,
-    color: '#E5E5E5',
-    fontWeight: '500',
-  },
-  focusedLabel: {
-    color: '#4F46E5',
     fontWeight: '600',
-  },
-  errorLabel: {
-    color: '#FF5252',
+    marginBottom: 8,
+    letterSpacing: 0.1,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E1E1E',
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#2A2A2A',
-    paddingHorizontal: 12,
-    height: 56,
-  },
-  focusedContainer: {
-    borderColor: '#4F46E5',
-    backgroundColor: '#222222',
-  },
-  errorContainer: {
-    borderColor: '#FF5252',
-    backgroundColor: '#2C1A1A',
+    paddingHorizontal: 13,
+    minHeight: 54,
   },
   icon: {
-    marginRight: 8,
+    marginRight: 9,
   },
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#E5E5E5',
-    paddingVertical: 10,
+    color: T.inputText,
+    paddingVertical: 0,
   },
   toggleButton: {
-    padding: 8,
+    width: 44,
+    minHeight: 44,
+    marginLeft: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 5,
+    paddingLeft: 2,
   },
   errorText: {
-    color: '#FF5252',
     fontSize: 12,
-    marginTop: 4,
-    paddingLeft: 4,
+    color: T.errorText,
+    flex: 1,
   },
 });
-
-export default TextInputField; 

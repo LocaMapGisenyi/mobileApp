@@ -1,18 +1,8 @@
+import { SkeletonScreen } from '../components/ContentSkeleton';
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  ScrollView, 
-  TextInput as RNTextInput, 
-  TouchableOpacity, 
-  StatusBar, 
-  SafeAreaView,
-  RefreshControl,
-  Platform,
-  Dimensions,
-  SectionList
-} from 'react-native';
-import { Text, Searchbar, Divider, useTheme, ActivityIndicator, Chip, Button } from 'react-native-paper';
+import { StyleSheet, View, ScrollView, TextInput as RNTextInput, TouchableOpacity, StatusBar, RefreshControl, Platform, Dimensions, SectionList } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, Searchbar, Divider, useTheme, Chip, Button } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -26,6 +16,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 const { width } = Dimensions.get('window');
 
 const LocalGuideScreen = () => {
+  const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { colors } = theme;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -208,14 +199,7 @@ const LocalGuideScreen = () => {
     </View>
   );
 
-  if (isLoading) {
-    return (
-      <View style={[styles.centered, { backgroundColor: colors.background }]}>
-        <ActivityIndicator animating={true} size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, {color: colors.onSurfaceVariant}]}>{t('common.loading')}</Text>
-      </View>
-    );
-  }
+  if (isLoading) return <SkeletonScreen variant="list" />;
   
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
@@ -234,10 +218,9 @@ const LocalGuideScreen = () => {
           placeholder={t('guides.searchPlaceholder')}
           onChangeText={handleSearch}
           value={searchQuery}
-          style={[styles.searchBar, { backgroundColor: colors.surfaceVariant }]}
-          inputStyle={[styles.searchInput, {color: colors.onSurfaceVariant}]}
-          iconColor={colors.onSurfaceVariant}
-          clearIconColor={colors.onSurfaceVariant}
+          style={styles.searchBar}
+          inputStyle={{ fontSize: typography.fontSize.sm, color: '#333333' }}
+          iconColor={colors.onSurfaceVariant || '#717171'}
         />
       </View>
       
@@ -267,10 +250,11 @@ const LocalGuideScreen = () => {
             refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[colors.primary]}
-              tintColor={colors.primary}
-              title={refreshing ? t('common.refreshing') : undefined}
-              titleColor={colors.onSurfaceVariant}
-            />
+            tintColor={colors.primary}
+            title={refreshing ? t('common.refreshing') : undefined}
+            titleColor={colors.onSurfaceVariant}
+            progressViewOffset={insets.top}
+          />
           }
           ListFooterComponent={<View style={{height: 20}} />}
         />

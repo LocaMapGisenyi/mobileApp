@@ -1,133 +1,151 @@
-import React from 'react';
-import { 
-  View, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity, 
-  Alert, 
-  SafeAreaView, 
-  StatusBar, 
-  Image,
-  Platform
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  StatusBar,
+  Text as RNText,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
-import { 
-  Avatar, 
-  Text, 
-  Button, 
-  Divider, 
-  Surface, 
-  useTheme
-} from 'react-native-paper';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import { useUser, useUserActions } from '../store/user';
-import { usePreferences } from '../store/preferences';
-import { colors, spacing, typography, borderRadius, shadows } from '../theme';
+import { Avatar, Button, Dialog, Portal, Text } from 'react-native-paper';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useUser, useUserActions, useUserStore } from '../store/user';
+import { usePreferences, type Language } from '../store/preferences';
+import { colors, spacing, typography, borderRadius } from '../theme';
 import { useTranslation } from 'react-i18next';
 import { useSyncLanguage } from '../hooks/useLanguage';
-import Animated, { FadeInUp, FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+import LogoutDialog from '../components/LogoutDialog';
+import AccountProfileEditor from './AccountProfileEditor';
+import { supabase } from '../lib/supabase';
 
 type ProfileScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
 
 // Card wrapper component for section items
-const SectionCard = ({ children, style = {} }) => {
-  const theme = useTheme();
-  return (
-    <Surface 
-      style={[
-        styles.sectionCard, 
-        { backgroundColor: theme.colors.surface },
-        style
-      ]}
-      elevation={1}
-    >
-      {children}
-    </Surface>
-  );
+const SectionCard = ({ children, style = {} }: { children: React.ReactNode; style?: object }) => {
+  return <View style={[styles.sectionCard, style]}>{children}</View>;
 };
 
 // Item component for action items
-const ActionItem = ({ title, icon, iconColor, onPress }) => {
-  const theme = useTheme();
-  
+const ActionItem = ({
+  title,
+  icon,
+  iconColor,
+  onPress,
+  comingSoon = false,
+  isLast = false,
+}: {
+  title: string;
+  icon: string;
+  iconColor?: string;
+  onPress: () => void;
+  comingSoon?: boolean;
+  isLast?: boolean;
+}) => {
   return (
-    <TouchableOpacity 
-      style={styles.actionItem} 
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
-      <View style={styles.actionItemLeft}>
-        <MaterialIcons 
-          name={icon} 
-          size={24} 
-          color={iconColor || theme.colors.primary} 
-          style={styles.actionIcon} 
-        />
-        <Text style={[styles.actionTitle, { color: theme.colors.onSurface }]}>
-          {title}
-        </Text>
-      </View>
-      <MaterialIcons 
-        name="chevron-right" 
-        size={24} 
-        color={theme.colors.onSurfaceVariant} 
-      />
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.actionItem, comingSoon && styles.actionItemDisabled]}
+        onPress={onPress}
+        activeOpacity={comingSoon ? 1 : 0.7}
+      >
+        <View style={styles.actionItemLeft}>
+          <MaterialIcons
+            name={icon as any}
+            size={22}
+            color={comingSoon ? colors.inkSubtle : iconColor || colors.primary}
+            style={styles.actionIcon}
+          />
+          <Text style={[styles.actionTitle, comingSoon && styles.actionTitleDisabled]}>
+            {title}
+          </Text>
+          {comingSoon && (
+            <View style={styles.comingSoonBadge}>
+              <Text style={styles.comingSoonText}>Bientôt</Text>
+            </View>
+          )}
+        </View>
+        <RNText style={styles.chevron}>›</RNText>
+      </TouchableOpacity>
+      {!isLast && <View style={styles.itemDivider} />}
+    </>
   );
 };
 
 // Preference item component
-const PreferenceItem = ({ title, value, icon, onPress }) => {
-  const theme = useTheme();
-  
+const PreferenceItem = ({
+  title,
+  value,
+  icon,
+  onPress,
+  isLast = false,
+}: {
+  title: string;
+  value: string;
+  icon: string;
+  onPress: () => void;
+  isLast?: boolean;
+}) => {
   return (
-    <TouchableOpacity 
-      style={styles.preferenceItem} 
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
-      <View style={styles.preferenceItemLeft}>
-        <MaterialIcons 
-          name={icon} 
-          size={24} 
-          color={theme.colors.primary} 
-          style={styles.preferenceIcon} 
-        />
-        <Text style={[styles.preferenceTitle, { color: theme.colors.onSurface }]}>
-          {title}
-        </Text>
-      </View>
-      <View style={styles.preferenceValueContainer}>
-        <Text style={[styles.preferenceValue, { color: theme.colors.onSurfaceVariant }]}>
-          {value}
-        </Text>
-        <MaterialIcons 
-          name="chevron-right" 
-          size={20} 
-          color={theme.colors.onSurfaceVariant} 
-        />
-      </View>
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={styles.preferenceItem}
+        onPress={onPress}
+        activeOpacity={0.7}
+      >
+        <View style={styles.preferenceItemLeft}>
+          <MaterialIcons
+            name={icon as any}
+            size={22}
+            color={colors.primary}
+            style={styles.preferenceIcon}
+          />
+          <Text style={styles.preferenceTitle}>{title}</Text>
+        </View>
+        <View style={styles.preferenceValueContainer}>
+          <Text style={styles.preferenceValue}>{value}</Text>
+          <RNText style={styles.chevron}>›</RNText>
+        </View>
+      </TouchableOpacity>
+      {!isLast && <View style={styles.itemDivider} />}
+    </>
   );
 };
 
 const ProfileScreen = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
-  const theme = useTheme();
   const user = useUser();
   const { logout } = useUserActions();
   const preferences = usePreferences();
-  const { t, i18n } = useTranslation();
-  
+  const { t } = useTranslation();
+  const [hostAccess, setHostAccess] = useState<{ id: string; allowed: boolean } | null>(null);
+  const hasHostAccess = hostAccess?.id === user.id && hostAccess?.allowed === true;
+  const checkingHostAccess = hostAccess?.id !== user.id;
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const id = user.id;
+    if (id) void supabase.from('profiles').select('is_host,kyc_status').eq('id', id).maybeSingle()
+      .then(({ data, error }) => { if (active) setHostAccess({ id, allowed: !error && data?.is_host === true && data.kyc_status === 'VERIFIED' }); }, () => { if (active) setHostAccess({ id, allowed: false }); });
+    return () => { active = false; };
+  }, [user.id]));
+
   // Synchroniser la langue
   useSyncLanguage();
 
   // Calculate member since date from user id
-  const memberSinceDate = user.isLoggedIn && user.id ? 
-    new Date(parseInt(user.id.split('-')[1])).toLocaleDateString(preferences.language, { year: 'numeric', month: 'long' }) 
-    : 'August 2024'; // Fallback date for demo
+  const createdAt = useUserStore(state => state.authUser?.created_at);
+  const memberSinceDate = createdAt
+    ? new Date(createdAt).toLocaleDateString(preferences.language, {
+        year: 'numeric',
+        month: 'long',
+      })
+    : '—';
 
   // Languages and currencies options
   const languageOptions = [
@@ -136,17 +154,12 @@ const ProfileScreen = () => {
     { value: 'rw', label: t('languages.rw'), icon: '🇷🇼' },
     { value: 'sw', label: t('languages.sw'), icon: '🇹🇿' },
   ];
-  
-  const currencyOptions = [
-    { value: 'RWF', label: t('currencies.RWF'), icon: 'FRw' },
-    { value: 'USD', label: t('currencies.USD'), icon: '$' },
-    { value: 'EUR', label: t('currencies.EUR'), icon: '€' },
-  ];
 
-  // Navigate to edit profile screen
-  const navigateToEditProfile = () => {
-    navigation.navigate('EditProfile');
-  };
+  const currencyOptions = [{ value: 'RWF', label: t('currencies.RWF'), icon: 'FRw' }];
+
+  const [profileEditorVisible, setProfileEditorVisible] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const navigateToEditProfile = () => { setProfileSaved(false); setProfileEditorVisible(true); };
 
   // Navigate to favorites screen
   const navigateToFavorites = () => {
@@ -163,503 +176,561 @@ const ProfileScreen = () => {
     navigation.navigate('LocalGuide');
   };
 
-  // Navigate to viewed properties history (placeholder)
-  const navigateToHistory = () => {
-    // Placeholder - this screen might not exist yet
-    Alert.alert('Coming Soon', 'This feature will be available in a future update.');
-  };
-
-  // Show terms and conditions (placeholder)
-  const showTermsConditions = () => {
-    // Placeholder for terms and conditions
-    Alert.alert('Terms and Conditions', 'This will show the terms and conditions in a future update.');
-  };
-  
-  // Show support screen (placeholder)
-  const showSupport = () => {
-    Alert.alert('Support', 'This will show the support screen in a future update.');
-  };
-  
-  // Show about screen (placeholder)
-  const showAbout = () => {
-    Alert.alert('About LocaMap', 'This will show information about LocaMap in a future update.');
-  };
+  const navigateToHistory = () => navigation.navigate('RecentlyViewed');
+  const showTermsConditions = () => navigation.navigate('Legal');
+  const showSupport = () => navigation.navigate('Support');
+  const showAbout = () => navigation.navigate('About');
 
   // Navigate to become host screen
   const navigateToBecomeHost = () => {
-    // Navigate to the HostDashboard screen
-    navigation.navigate('HostDashboard');
+    if (hasHostAccess) navigation.navigate('HostDashboard');
+    else navigation.navigate('HostOnboarding');
   };
 
   // Handle logout
+  const [logoutVisible, setLogoutVisible] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const logoutInFlight = useRef(false);
   const handleLogout = () => {
-    Alert.alert(
-      t('profile.logoutConfirmTitle'),
-      t('profile.logoutConfirmMessage'),
-      [
-        {
-          text: t('common.cancel'),
-          style: 'cancel',
-        },
-        {
-          text: t('profile.logout'),
-          style: 'destructive',
-          onPress: async () => {
-    await logout();
-            await preferences.resetPreferences(); // Reset preferences on logout
-          },
-        },
-      ]
-    );
+    setLogoutError('');
+    setLogoutVisible(true);
+  };
+  const confirmLogout = async () => {
+    if (logoutInFlight.current) return;
+    logoutInFlight.current = true;
+    setLogoutError('');
+    setLogoutPending(true);
+    try {
+      await logout();
+      await preferences.resetPreferences();
+      setLogoutVisible(false);
+    } catch {
+      setLogoutError(t('profile.logoutError'));
+    } finally {
+      logoutInFlight.current = false;
+      setLogoutPending(false);
+    }
   };
 
   // Helper functions to get display names
-  const getLanguageDisplayName = (langCode) => {
+  const getLanguageDisplayName = (langCode: string) => {
     return t(`languages.${langCode}`);
-  }
+  };
 
-  const getCurrencySymbol = (currencyCode) => {
-    switch(currencyCode) {
-      case 'USD': return '$';
-      case 'EUR': return '€';
-      case 'RWF': return 'FRw';
-      default: return currencyCode;
+  const getCurrencySymbol = (currencyCode: string) => {
+    switch (currencyCode) {
+      case 'USD':
+        return '$';
+      case 'EUR':
+        return '€';
+      case 'RWF':
+        return 'FRw';
+      default:
+        return currencyCode;
     }
-  }
-
-  const getNotificationStatus = () => {
-    return preferences.notifications 
-      ? t('profile.notificationsEnabled') 
-      : t('profile.notificationsDisabled');
-  }
-
-  // Function to handle language selection directly
-  const handleLanguageSelect = () => {
-    // Prepare options for the selector
-    const options = languageOptions.map(opt => ({
-      text: `${opt.icon} ${opt.label}`,
-      onPress: async () => {
-        await preferences.setLanguage(opt.value);
-        i18n.changeLanguage(opt.value);
-      }
-    }));
-    
-    // Show language selector
-    Platform.OS === 'ios' 
-      ? showIOSActionSheet(t('preferences.chooseLanguage'), options)
-      : showAndroidOptionDialog(t('preferences.chooseLanguage'), options);
-  };
-  
-  // Function to handle currency selection directly
-  const handleCurrencySelect = () => {
-    // Prepare options for the selector
-    const options = currencyOptions.map(opt => ({
-      text: `${opt.icon} ${opt.label}`,
-      onPress: async () => {
-        await preferences.setCurrency(opt.value);
-      }
-    }));
-    
-    // Show currency selector
-    Platform.OS === 'ios'
-      ? showIOSActionSheet(t('preferences.chooseCurrency'), options)
-      : showAndroidOptionDialog(t('preferences.chooseCurrency'), options);
-  };
-  
-  // Helper functions for selectors
-  const showIOSActionSheet = (title, options) => {
-    const buttons = [
-      ...options.map(opt => ({ text: opt.text, onPress: opt.onPress })),
-      { text: t('common.cancel'), style: 'cancel' }
-    ];
-    
-    // ActionSheetIOS for iOS
-    require('react-native').ActionSheetIOS.showActionSheetWithOptions(
-      {
-        options: buttons.map(b => b.text),
-        cancelButtonIndex: buttons.length - 1,
-        title
-      },
-      (buttonIndex) => {
-        if (buttonIndex !== buttons.length - 1 && buttonIndex >= 0) {
-          buttons[buttonIndex].onPress();
-        }
-      }
-    );
-  };
-  
-  const showAndroidOptionDialog = (title, options) => {
-    // Alert.alert for Android
-    require('react-native').Alert.alert(
-      title,
-      '',
-      [
-        ...options.map(opt => ({
-          text: opt.text,
-          onPress: opt.onPress
-        })),
-        { text: t('common.cancel'), style: 'cancel' }
-      ],
-      { cancelable: true }
-    );
   };
 
-  // Update preference functions
-  const navigateToLanguageSettings = () => {
-    // Use direct selection instead of navigation
-    handleLanguageSelect();
-  };
-
-  const navigateToCurrencySettings = () => {
-    // Use direct selection instead of navigation
-    handleCurrencySelect();
-  };
-
-  const toggleNotifications = async () => {
-    await preferences.setNotifications(!preferences.notifications);
+  const [preferencePicker, setPreferencePicker] = useState<'language' | 'currency'>('language');
+  const [preferenceVisible, setPreferenceVisible] = useState(false);
+  const [preferenceBusy, setPreferenceBusy] = useState(false);
+  const [preferenceError, setPreferenceError] = useState(false);
+  const preferencePending = useRef(false);
+  const navigateToLanguageSettings = () => { setPreferenceError(false); setPreferencePicker('language'); setPreferenceVisible(true); };
+  const navigateToCurrencySettings = () => { setPreferenceError(false); setPreferencePicker('currency'); setPreferenceVisible(true); };
+  const selectPreference = async (value: string) => {
+    if (preferencePending.current) return;
+    preferencePending.current = true; setPreferenceBusy(true); setPreferenceError(false);
+    try {
+      if (preferencePicker === 'language') await preferences.setLanguage(value as Language);
+      else await preferences.setCurrency('RWF');
+      setPreferenceVisible(false);
+    } catch { setPreferenceError(true); }
+    finally { preferencePending.current = false; setPreferenceBusy(false); }
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.colors.background} />
-      
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* Profile Header Section */}
-        <Animated.View entering={FadeIn.duration(500)} style={styles.headerContainer}>
-          <SectionCard style={styles.profileHeader}>
-            {/* User Avatar */}
-            <View style={styles.avatarContainer}>
-          {user.photoURL ? (
-            <Avatar.Image
-                  size={90}
-              source={{ uri: user.photoURL }}
-              style={styles.avatar}
-            />
-          ) : (
-                <Avatar.Text 
-                  size={90} 
-                  label={user.fullName ? user.fullName.substring(0, 2).toUpperCase() : 'U'} 
-                  style={[styles.avatar, { backgroundColor: theme.colors.primary }]} 
-                  color={theme.colors.surface}
-                />
-              )}
-            </View>
-            
-            {/* User Info */}
-            <View style={styles.userInfoContainer}>
-              <Text style={[styles.userName, { color: theme.colors.onSurface }]}>
-                {user.fullName || 'Guest User'}
-              </Text>
-              
-              <Text style={[styles.userEmail, { color: theme.colors.onSurfaceVariant }]}>
-                {user.email || 'guest@example.com'}
-              </Text>
-              
-              <Text style={[styles.memberSince, { color: theme.colors.onSurfaceVariant }]}>
-                {t('profile.memberSince', { date: memberSinceDate })}
-              </Text>
-          
-          <Button
-            mode="outlined"
-            onPress={navigateToEditProfile}
-            style={styles.editButton}
-            labelStyle={styles.editButtonLabel}
-                icon={() => <MaterialIcons name="edit" size={16} color={theme.colors.primary} />}
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <AccountProfileEditor visible={profileEditorVisible} onClose={() => setProfileEditorVisible(false)} onSaved={() => setProfileSaved(true)} />
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <Text accessibilityRole="header" style={styles.pageTitle}>
+          {t('pro.profileTitle')}
+        </Text>
+        {profileSaved && <Text accessibilityRole="alert" style={{ color: colors.primary, marginBottom: 16 }}>{t('profileEditor.saved')}</Text>}
+        {/* Profile Header — full-width flush block, no card elevation */}
+        <Animated.View style={styles.profileHeader}>
+          {/* Avatar */}
+          <View style={styles.avatarContainer}>
+            {user.photoURL ? (
+              <Avatar.Image size={64} source={{ uri: user.photoURL }} />
+            ) : (
+              <Avatar.Text
+                size={64}
+                label={user.fullName ? user.fullName.substring(0, 2).toUpperCase() : 'U'}
+                style={styles.avatarText}
+                color={colors.primaryDark}
+              />
+            )}
+          </View>
+
+          {/* User Info */}
+          <View style={styles.userInfoContainer}>
+            <Text style={styles.userName}>{user.fullName || 'Guest User'}</Text>
+
+            <Text style={styles.userEmail} numberOfLines={1}>
+              {user.email || 'guest@example.com'}
+            </Text>
+
+            <Text style={styles.memberSince}>
+              {t('profile.memberSince', { date: memberSinceDate })}
+            </Text>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.editButton}
+              onPress={navigateToEditProfile}
+              activeOpacity={0.7}
+            >
+              <MaterialIcons
+                name="edit"
+                size={14}
+                color={colors.primary}
+                style={styles.editButtonIcon}
+              />
+              <RNText style={styles.editButtonLabel}>{t('profile.editProfile')}</RNText>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+
+        <View style={styles.quickActions}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Bookings')}
+            style={styles.quickAction}
+            activeOpacity={0.75}
           >
-            {t('profile.editProfile')}
-          </Button>
+            <MaterialIcons name="event-note" size={24} color={colors.primary} />
+            <RNText style={styles.quickTitle}>{t('bookingFlow.myStays')}</RNText>
+            <MaterialIcons
+              name="arrow-forward"
+              size={18}
+              color={colors.inkSubtle}
+              style={styles.quickArrow}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={navigateToFavorites}
+            style={styles.quickAction}
+            activeOpacity={0.75}
+          >
+            <MaterialIcons name="favorite-border" size={24} color={colors.primary} />
+            <RNText style={styles.quickTitle}>{t('profile.myFavorites')}</RNText>
+            <MaterialIcons
+              name="arrow-forward"
+              size={18}
+              color={colors.inkSubtle}
+              style={styles.quickArrow}
+            />
+          </TouchableOpacity>
         </View>
-          </SectionCard>
-        </Animated.View>
-        
+
+        {/* Become a Host action stays in the scrollable content. */}
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.becomeHostButton}
+          onPress={navigateToBecomeHost}
+          activeOpacity={0.88}
+        >
+          <View style={styles.hostIcon}>
+            <MaterialIcons name="add-home" size={25} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <RNText style={styles.becomeHostText}>{t(checkingHostAccess ? 'hostFlow.menu.title' : hasHostAccess ? 'hostFlow.menu.hostMode' : 'host.become')}</RNText>
+            <RNText style={styles.hostSubtitle}>{t(hasHostAccess || checkingHostAccess ? 'hostFlow.menu.subtitle' : 'pro.hostInvitation')}</RNText>
+          </View>
+          <MaterialIcons name="chevron-right" size={22} color={colors.inkSubtle} />
+        </TouchableOpacity>
+
         {/* Quick Actions Section */}
-        <Animated.View entering={FadeInUp.delay(100).duration(400)} style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
-            {t('profile.actionsTitle')}
-          </Text>
-          
+        <Animated.View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>{t('profile.actionsTitle')}</Text>
+
           <SectionCard>
-            <ActionItem 
-              title={t('profile.myFavorites')} 
-              icon="favorite-border" 
-              onPress={navigateToFavorites} 
+            <ActionItem
+              title={t('preferences.notifications', 'Notifications')}
+              icon="notifications"
+              onPress={() => navigation.navigate('Notifications')}
             />
-            <Divider style={styles.divider} />
-            
-            <ActionItem 
-              title={t('profile.myAlerts')} 
-              icon="notifications-none" 
-              onPress={navigateToAlerts} 
+            <ActionItem
+              title={t('profile.myAlerts')}
+              icon="notifications-none"
+              onPress={navigateToAlerts}
             />
-            <Divider style={styles.divider} />
-            
-            <ActionItem 
-              title={t('profile.myGuides')} 
-              icon="menu-book" 
-              onPress={navigateToGuides} 
+            <ActionItem
+              title={t('profile.myGuides') || 'Guides locaux'}
+              icon="menu-book"
+              onPress={navigateToGuides}
             />
-        <Divider style={styles.divider} />
-        
-            <ActionItem 
-              title={t('profile.viewHistory')} 
-              icon="history" 
-              onPress={navigateToHistory} 
+            <ActionItem
+              title={t('profile.viewHistory')}
+              icon="history"
+              onPress={navigateToHistory}
+              isLast
             />
           </SectionCard>
         </Animated.View>
-        
+
         {/* Preferences Section */}
-        <Animated.View entering={FadeInUp.delay(200).duration(400)} style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
-            {t('profile.preferencesTitle')}
-          </Text>
-        
+        <Animated.View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>{t('profile.preferencesTitle')}</Text>
+
           <SectionCard>
-            <PreferenceItem 
-              title={t('profile.language')} 
-              value={getLanguageDisplayName(preferences.language)} 
-              icon="language" 
+            <PreferenceItem
+              title={t('profile.language')}
+              value={getLanguageDisplayName(preferences.language)}
+              icon="language"
               onPress={navigateToLanguageSettings}
             />
-            <Divider style={styles.divider} />
-            
-            <PreferenceItem 
-              title={t('profile.currency')} 
-              value={`${preferences.currency} (${getCurrencySymbol(preferences.currency)})`} 
-              icon="attach-money" 
+            <PreferenceItem
+              title={t('profile.currency')}
+              value={`${preferences.currency} (${getCurrencySymbol(preferences.currency)})`}
+              icon="attach-money"
               onPress={navigateToCurrencySettings}
             />
-        <Divider style={styles.divider} />
-        
-            <PreferenceItem 
-              title={t('profile.notifications')} 
-              value={getNotificationStatus()} 
-              icon="notifications" 
-              onPress={toggleNotifications}
+            <PreferenceItem
+              title={t('profileEditor.accountSettings')}
+              value=""
+              icon="manage-accounts"
+              onPress={() => navigation.navigate('GuestAccount')}
+              isLast
             />
           </SectionCard>
         </Animated.View>
-        
-        {/* App & Info Section */}
-        <Animated.View entering={FadeInUp.delay(300).duration(400)} style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
-            {t('profile.appInfoTitle')}
-          </Text>
-          
-          <SectionCard>
-            <ActionItem 
-              title={t('profile.termsAndConditions')} 
-              icon="description" 
-              onPress={showTermsConditions} 
-            />
-            <Divider style={styles.divider} />
-            
-            <ActionItem 
-              title={t('profile.support')} 
-              icon="support-agent" 
-              onPress={showSupport} 
-            />
-            <Divider style={styles.divider} />
-            
-            <ActionItem 
-              title={t('profile.aboutLocaMap')} 
-              icon="info-outline" 
-              onPress={showAbout} 
-            />
-          </SectionCard>
-        </Animated.View>
-        
-        {/* Logout Button */}
-        <Animated.View entering={FadeInUp.delay(400).duration(400)} style={styles.logoutContainer}>
-          <Button
-            mode="contained"
-            onPress={handleLogout}
-            style={[styles.logoutButton, { backgroundColor: theme.colors.error }]}
-            labelStyle={styles.logoutButtonLabel}
-            icon={() => <MaterialIcons name="logout" size={20} color="white" />}
-          >
-            {t('profile.logout')}
-          </Button>
-        </Animated.View>
-        
-        {/* Bottom padding */}
-        <View style={{ height: 90 }} />
-      </ScrollView>
 
-      {/* Floating Become a Host Button */}
-      <TouchableOpacity
-        style={[styles.becomeHostButton, { backgroundColor: '#FF5A5F' }]}
-        onPress={navigateToBecomeHost}
-        activeOpacity={0.9}
-      >
-        <MaterialIcons name="add-home" size={20} color="#FFFFFF" style={styles.becomeHostIcon} />
-        <Text style={styles.becomeHostText}>{t('host.become')}</Text>
-      </TouchableOpacity>
+        {/* App & Info Section */}
+        <Animated.View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>{t('profile.appInfoTitle')}</Text>
+
+          <SectionCard>
+            <ActionItem
+              title={t('profile.termsAndConditions')}
+              icon="description"
+              onPress={showTermsConditions}
+            />
+            <ActionItem title={t('profile.support')} icon="support-agent" onPress={showSupport} />
+            <ActionItem
+              title={t('profile.aboutLocaMap')}
+              icon="info-outline"
+              onPress={showAbout}
+              isLast
+            />
+          </SectionCard>
+        </Animated.View>
+
+        {/* Logout Button */}
+        <Animated.View style={styles.logoutContainer}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.logoutButton}
+            onPress={handleLogout}
+            activeOpacity={0.85}
+          >
+            <MaterialIcons
+              name="logout"
+              size={20}
+              color={colors.inkSubtle}
+              style={styles.logoutIcon}
+            />
+            <RNText style={styles.logoutButtonLabel}>{t('profile.logout')}</RNText>
+          </TouchableOpacity>
+        </Animated.View>
+      </ScrollView>
+      <Portal><Dialog visible={preferenceVisible} dismissable={!preferenceBusy} onDismiss={() => { if (!preferenceBusy) setPreferenceVisible(false); }}
+        style={{ backgroundColor: colors.surface, maxWidth: 460, width: '90%', alignSelf: 'center', marginHorizontal: 0 }}>
+        <Dialog.Title>{t(preferencePicker === 'language' ? 'preferences.chooseLanguage' : 'preferences.chooseCurrency')}</Dialog.Title>
+        <Dialog.Content>
+          {(preferencePicker === 'language' ? languageOptions : currencyOptions).map(option => <TouchableOpacity key={option.value}
+            accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ checked: option.value === (preferencePicker === 'language' ? preferences.language : preferences.currency), disabled: preferenceBusy }}
+            disabled={preferenceBusy} onPress={() => void selectPreference(option.value)} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <MaterialIcons name={option.value === (preferencePicker === 'language' ? preferences.language : preferences.currency) ? 'radio-button-checked' : 'radio-button-unchecked'} size={22} color={colors.primary} />
+            <Text style={{ fontSize: 16 }}>{option.label}</Text>
+          </TouchableOpacity>)}
+          {preferenceError && <Text accessibilityRole="alert" style={{ color: colors.error }}>{t('profileEditor.actionError')}</Text>}
+        </Dialog.Content>
+        <Dialog.Actions><Button disabled={preferenceBusy} loading={preferenceBusy} onPress={() => setPreferenceVisible(false)}>{t('common.cancel')}</Button></Dialog.Actions>
+      </Dialog></Portal>
+      <LogoutDialog
+        visible={logoutVisible}
+        busy={logoutPending}
+        error={logoutError}
+        onCancel={() => {
+          if (!logoutInFlight.current) setLogoutVisible(false);
+        }}
+        onConfirm={() => void confirmLogout()}
+      />
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  // ─── Screen shell ────────────────────────────────────────────────────────────
   safeArea: {
     flex: 1,
+    backgroundColor: colors.surface,
   },
   scrollContent: {
-    paddingVertical: spacing[2],
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+    paddingBottom: 32,
   },
-  headerContainer: {
-    marginHorizontal: spacing[4],
-    marginBottom: spacing[3],
-  },
+
+  // ─── Profile header — flush, no elevation ────────────────────────────────────
   profileHeader: {
-    padding: spacing[4],
-    borderRadius: borderRadius.lg,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    paddingVertical: 20,
+    marginHorizontal: 24,
+    gap: 4,
   },
   avatarContainer: {
     marginRight: spacing[4],
   },
-  avatar: {
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+  avatarText: {
+    backgroundColor: colors.primaryLight,
   },
   userInfoContainer: {
     flex: 1,
   },
   userName: {
-    fontSize: typography.fontSize.xl,
-    fontWeight: '600',
-    marginBottom: spacing[1],
+    fontSize: 21,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 2,
   },
   userEmail: {
-    fontSize: typography.fontSize.sm,
-    marginBottom: spacing[1],
+    fontSize: typography.fontSize.sm, // 13px
+    color: colors.inkSubtle,
+    marginBottom: 2,
   },
   memberSince: {
-    fontSize: typography.fontSize.xs,
-    marginBottom: spacing[2],
-  },
-  editButton: {
-    alignSelf: 'flex-start',
-    borderRadius: borderRadius.md,
-    marginTop: spacing[1],
-  },
-  editButtonLabel: {
-    fontSize: typography.fontSize.sm,
-  },
-  sectionContainer: {
-    marginHorizontal: spacing[4],
+    fontSize: typography.fontSize.xs, // 11px
+    color: colors.inkSubtle,
     marginBottom: spacing[3],
   },
-  sectionTitle: {
-    fontSize: typography.fontSize.sm,
+  editButton: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingVertical: 5,
+  },
+  editButtonIcon: {
+    marginRight: 5,
+  },
+  editButtonLabel: {
+    fontSize: typography.fontSize.sm, // 13px
+    color: colors.primary,
     fontWeight: '500',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    marginBottom: spacing[2],
-    marginLeft: spacing[1],
   },
+
+  // ─── Section layout ──────────────────────────────────────────────────────────
+  sectionContainer: {
+    marginHorizontal: 24,
+    marginTop: 28,
+  },
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 8,
+  },
+
+  // ─── Section card ────────────────────────────────────────────────────────────
   sectionCard: {
-    borderRadius: borderRadius.lg,
-    overflow: 'hidden',
+    backgroundColor: colors.surface,
   },
+
+  // ─── Action item ─────────────────────────────────────────────────────────────
   actionItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing[3],
+    paddingVertical: spacing[4],
     paddingHorizontal: spacing[4],
   },
   actionItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
   },
   actionIcon: {
     marginRight: spacing[3],
   },
   actionTitle: {
-    fontSize: typography.fontSize.base,
+    fontSize: 16,
+    lineHeight: 23,
     fontWeight: '500',
+    color: colors.ink,
+    flexShrink: 1,
   },
-  divider: {
+  actionTitleDisabled: {
+    color: colors.inkSubtle,
+  },
+  actionItemDisabled: {
+    opacity: 0.75,
+  },
+  chevron: {
+    fontSize: typography.fontSize.lg, // 20px
+    color: colors.inkSubtle,
+    lineHeight: 24,
+    marginLeft: spacing[2],
+  },
+
+  // ─── Item divider (full-width inside card) ───────────────────────────────────
+  itemDivider: {
     height: 1,
-    marginHorizontal: spacing[4],
+    backgroundColor: colors.border,
+    marginHorizontal: 0,
   },
+
+  // ─── Coming soon badge ───────────────────────────────────────────────────────
+  comingSoonBadge: {
+    marginLeft: spacing[2],
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing[2],
+    paddingVertical: 2,
+  },
+  comingSoonText: {
+    fontSize: typography.fontSize.xs, // 11px
+    color: colors.inkSubtle,
+    fontWeight: '600',
+  },
+
+  // ─── Preference item ─────────────────────────────────────────────────────────
   preferenceItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing[3],
+    paddingVertical: spacing[4],
     paddingHorizontal: spacing[4],
   },
   preferenceItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
   },
   preferenceIcon: {
     marginRight: spacing[3],
   },
   preferenceTitle: {
-    fontSize: typography.fontSize.base,
+    fontSize: 16,
+    lineHeight: 23,
     fontWeight: '500',
-  },
-  preferenceValue: {
-    fontSize: typography.fontSize.sm,
+    color: colors.ink,
+    flexShrink: 1,
   },
   preferenceValueContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '52%',
   },
-  editPreferencesButton: {
+  preferenceValue: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontSize: typography.fontSize.sm, // 13px
+    fontWeight: '600',
+    color: colors.inkSubtle,
+    marginRight: 4,
+  },
+
+  // ─── Logout ──────────────────────────────────────────────────────────────────
+  logoutContainer: {
+    marginHorizontal: spacing[4],
+    marginTop: spacing[5],
+  },
+  logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing[3],
-    marginTop: spacing[1],
+    borderWidth: 1,
+    borderColor: colors.borderMid,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    minHeight: 50,
   },
-  logoutContainer: {
-    marginHorizontal: spacing[4],
-    marginTop: spacing[2],
-  },
-  logoutButton: {
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing[1],
+  logoutIcon: {
+    marginRight: spacing[2],
   },
   logoutButtonLabel: {
-    fontSize: typography.fontSize.base,
+    fontSize: 15,
     fontWeight: '600',
+    color: colors.inkMid,
   },
-  // Floating Button Styles
+
+  // ─── "Become a Host" pill ───────────────────────────────────────────
   becomeHostButton: {
-    position: 'absolute',
-    bottom: 90,
-    right: 20,
+    marginHorizontal: 24,
+    marginTop: 20,
+    minHeight: 88,
     flexDirection: 'row',
+    gap: 14,
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 30,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.27,
-    shadowRadius: 4.65,
-    zIndex: 999,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 18,
   },
   becomeHostIcon: {
-    marginRight: 8,
+    marginRight: spacing[2],
   },
   becomeHostText: {
-    color: '#FFFFFF',
+    color: colors.ink,
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 16,
+    flexShrink: 1,
   },
+  pageTitle: {
+    fontSize: 28,
+    lineHeight: 35,
+    fontWeight: '700',
+    color: colors.ink,
+    marginHorizontal: 24,
+    marginTop: 24,
+    marginBottom: 4,
+  },
+  quickActions: { flexDirection: 'row', gap: 12, marginHorizontal: 24, marginTop: 4 },
+  quickAction: {
+    flex: 1,
+    minHeight: 112,
+    padding: 16,
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    gap: 14,
+  },
+  quickTitle: {
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '600',
+    color: colors.ink,
+    paddingRight: 16,
+  },
+  quickArrow: { position: 'absolute', top: 20, right: 14 },
+  hostIcon: {
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight,
+    borderRadius: 12,
+  },
+  hostSubtitle: { fontSize: 13, lineHeight: 20, color: colors.inkSubtle },
 });
 
-export default ProfileScreen; 
+export default ProfileScreen;

@@ -1,132 +1,78 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Share, Platform, StatusBar, SafeAreaView, Image, FlatList, Dimensions } from 'react-native';
+import { SkeletonScreen } from '../components/ContentSkeleton';
+import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  View,
+  ScrollView,
+  TouchableOpacity,
+  Linking,
+  Share,
+  StatusBar,
+  useWindowDimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
-import { Text, Button, Chip, ActivityIndicator, IconButton, Divider, Surface, useTheme, SegmentedButtons } from 'react-native-paper';
+import { Text, Button, Surface } from 'react-native-paper';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
-import MapView, { Marker } from 'react-native-maps';
+import PropertyMap from '../components/PropertyMap';
 import { useTranslation } from 'react-i18next';
 
 // Hooks et composants personnalisés
+import { recordViewedProperty } from '../services/history.service';
 import useListingById from '../hooks/useListingById';
-import { usePreferences } from '../store/preferences';
 import ImageCarousel from '../components/ImageCarousel';
 import AmenityTag from '../components/AmenityTag';
 import SectionTitle from '../components/SectionTitle';
 import FavoriteButton from '../components/FavoriteButton';
 import { useFavoritesStore } from '../store/favorites';
-import { colors, spacing, typography, borderRadius, shadows } from '../theme';
+import { useUserStore } from '../store/user';
+import { colors, spacing, typography, borderRadius } from '../theme';
 import useReviewsStore from '../store/reviews';
 import ReviewCard from '../components/ReviewCard';
 import RatingStars from '../components/RatingStars';
 
-// Images mockées pour le carousel
-const mockImages = [
-  'https://images.unsplash.com/photo-1574362848149-11496d93a7c7',
-  'https://images.unsplash.com/photo-1512917774080-9991f1c4c750',
-  'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688',
-  'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2',
-];
-
 type LogementDetailRouteProp = RouteProp<RootStackParamList, 'PropertyDetails'>;
 type LogementDetailNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const screenWidth = Dimensions.get('window').width;
-
-const mockPropertyDetails = {
-  id: '1',
-  title: 'Villa moderne avec vue sur le lac Kivu',
-  description: 'Cette belle villa entièrement rénovée offre une vue imprenable sur le lac Kivu et les montagnes environnantes. Située dans un quartier calme et sécurisé à seulement 5 minutes en voiture du centre-ville de Gisenyi, cette propriété combine parfaitement le confort moderne et la tranquillité.',
-  price: 120000,
-  currency: 'RWF',
-  location: {
-    address: '123 Avenue du Lac, Gisenyi',
-    city: 'Gisenyi',
-    district: 'Rubavu',
-    coordinates: {
-      latitude: -1.7011,
-      longitude: 29.2569,
-    },
-  },
-  details: {
-    bedrooms: 3,
-    bathrooms: 2,
-    size: 150, // en m²
-    furnished: true,
-    yearBuilt: 2019,
-  },
-  amenities: [
-    'wifi',
-    'parking',
-    'garden',
-    'securityGuard',
-    'waterTank',
-    'generator',
-    'ac',
-    'kitchen',
-    'tv',
-  ],
-  images: [
-    'https://a0.muscache.com/im/pictures/miso/Hosting-826494959841460145/original/d0e6368d-bab0-4394-9947-a5662e6fcd81.jpeg',
-    'https://a0.muscache.com/im/pictures/miso/Hosting-826494959841460145/original/e0dc0e2c-8100-4fbf-b860-1d1ead7c687a.jpeg',
-    'https://a0.muscache.com/im/pictures/miso/Hosting-826494959841460145/original/8f0ba3bc-44ec-4388-bbb4-b9b12f073975.jpeg',
-    'https://a0.muscache.com/im/pictures/miso/Hosting-826494959841460145/original/de5eaaf1-ce0b-4703-b67d-9bbdeecb1e7b.jpeg',
-  ],
-  owner: {
-    id: 'owner1',
-    name: 'Jean-Pierre Habimana',
-    photo: 'https://randomuser.me/api/portraits/men/32.jpg',
-    phone: '+250 78 123 4567',
-    email: 'jp.habimana@example.com',
-    responseRate: 95,
-    responseTime: 'En quelques heures',
-    memberSince: '2018',
-  },
-  reviews: {
-    average: 4.8,
-    total: 24,
-  },
-};
-
-// Map des amenités pour les icônes et les traductions
-const amenityIcons: Record<string, { icon: string; label: string }> = {
-  wifi: { icon: 'wifi', label: 'amenities.wifi' },
-  parking: { icon: 'car', label: 'amenities.parking' },
-  garden: { icon: 'leaf', label: 'amenities.garden' },
-  securityGuard: { icon: 'shield-checkmark', label: 'amenities.security' },
-  waterTank: { icon: 'water', label: 'amenities.waterTank' },
-  generator: { icon: 'flash', label: 'amenities.generator' },
-  ac: { icon: 'snow', label: 'amenities.ac' },
-  kitchen: { icon: 'restaurant', label: 'amenities.kitchen' },
-  tv: { icon: 'tv', label: 'amenities.tv' },
-};
-
 const LogementDetailScreen = () => {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const { width } = useWindowDimensions();
   const navigation = useNavigation<LogementDetailNavigationProp>();
   const route = useRoute<LogementDetailRouteProp>();
   const { propertyId } = route.params;
-  const { currency } = usePreferences();
+  const userId = useUserStore(state => state.user.id);
   const { addFavorite, removeFavorite, isFavorite } = useFavoritesStore();
-  const { getAverageRating, getReviewsForProperty, getSortedReviews } = useReviewsStore();
-  
+  const {
+    getAverageRating,
+    getSortedReviews,
+    fetchReviews,
+    error: reviewError,
+  } = useReviewsStore();
+  const favoriteError = useFavoritesStore(state => state.error);
+  useEffect(() => {
+    void fetchReviews(propertyId);
+    void useFavoritesStore.getState().fetchFavorites();
+  }, [propertyId, fetchReviews]);
+
   // États locaux
-  const [priceMode, setPriceMode] = useState('monthly'); // 'nightly' ou 'monthly'
-  
+
   // États pour les avis
   const [reviewSortOrder, setReviewSortOrder] = useState<'recent' | 'highest' | 'lowest'>('recent');
   const [showAllReviews, setShowAllReviews] = useState(false);
-  
+
   // Récupération des données du logement
   const { listing, isLoading, error } = useListingById(propertyId);
-  
+  useEffect(() => {
+    if (listing?.id && userId) void recordViewedProperty(listing.id, userId).catch(() => {});
+  }, [listing?.id, userId]);
+
   // Gestion des favoris
   const handleFavoriteToggle = () => {
     if (!listing) return;
-    
+
     if (isFavorite(propertyId)) {
       removeFavorite(propertyId);
     } else {
@@ -134,61 +80,19 @@ const LogementDetailScreen = () => {
     }
   };
 
-  // Formatage du prix avec la devise choisie
-  const formatPrice = (price: number, originalCurrency: string) => {
-    let convertedPrice = price;
-    let symbol = '';
-    
-    // Simuler la conversion de devise
-    if (originalCurrency !== currency) {
-      // Taux de conversion simulés
-      const rates = {
-        RWF: { USD: 0.00085, EUR: 0.00079 },
-        USD: { RWF: 1176.47, EUR: 0.93 },
-        EUR: { RWF: 1265.82, USD: 1.07 }
-      };
-      
-      // Convertir depuis la devise originale vers la devise choisie
-      if (originalCurrency in rates && currency in rates[originalCurrency as keyof typeof rates]) {
-        const rate = rates[originalCurrency as keyof typeof rates][currency as keyof typeof rates[typeof originalCurrency]];
-        convertedPrice = Math.round(price * rate);
-      }
-    }
-    
-    // Symbole de la devise
-    switch (currency) {
-      case 'RWF':
-        symbol = 'FRw';
-        break;
-      case 'USD':
-        symbol = '$';
-        break;
-      case 'EUR':
-        symbol = '€';
-        break;
-    }
-    
-    // Format du prix selon la devise
-    return currency === 'RWF' 
-      ? `${convertedPrice.toLocaleString()} ${symbol}`
-      : `${symbol}${convertedPrice.toLocaleString()}`;
-  };
-
-  // Calcul du prix mensuel (pour l'exemple - dans un cas réel, cela viendrait de l'API)
-  const calculateMonthlyPrice = (nightlyPrice: number) => {
-    return Math.round(nightlyPrice * 25); // Approximation
-  };
+  const formatPrice = (price: number, originalCurrency: string) =>
+    `${price.toLocaleString()} ${originalCurrency}`;
 
   // Partager l'annonce
   const handleShare = async () => {
     if (!listing) return;
-    
+
     try {
       await Share.share({
         title: listing.title,
-        message: t('property.shareMessage', { 
+        message: t('property.shareMessage', {
           title: listing.title,
-          price: `${formatPrice(listing.price, listing.currency)}/${priceMode === 'monthly' ? 'mois' : 'nuit'} - LocaMap`,
+          price: `${formatPrice(listing.price, listing.currency)}/mois - LocaMap`,
         }),
       });
     } catch (error) {
@@ -199,14 +103,15 @@ const LogementDetailScreen = () => {
   // Contacter le propriétaire
   const handleContact = () => {
     if (!listing?.owner) return;
-    
+
     // Navigate to the NewMessage screen to contact the owner
     navigation.navigate('NewMessage', {
       propertyId: listing.id,
       propertyTitle: listing.title,
       ownerId: listing.owner.id,
       ownerName: listing.owner.name,
-      ownerAvatar: listing.owner.avatar || 'https://a0.muscache.com/defaults/user_pic-50x50.png?v=3'
+      ownerAvatar:
+        listing.owner.avatar || 'https://a0.muscache.com/defaults/user_pic-50x50.png?v=3',
     });
   };
 
@@ -219,11 +124,11 @@ const LogementDetailScreen = () => {
   // Récupérer les avis pour ce logement
   const propertyReviews = getSortedReviews(propertyId, reviewSortOrder);
   const averageRating = getAverageRating(propertyId);
-  
+
   // Fonction pour aller à l'écran de publication d'avis
   const handleLeaveReview = () => {
     if (!listing) return;
-    
+
     navigation.navigate('LeaveReview', {
       propertyId: listing.id,
       propertyTitle: listing.title,
@@ -231,21 +136,12 @@ const LogementDetailScreen = () => {
       ownerName: listing.owner?.name || 'Propriétaire',
     });
   };
-  
+
   // Filtrer les avis à afficher (limité ou tous)
-  const displayedReviews = showAllReviews 
-    ? propertyReviews 
-    : propertyReviews.slice(0, 3);
+  const displayedReviews = showAllReviews ? propertyReviews : propertyReviews.slice(0, 3);
 
   // Indicateur de chargement
-  if (isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>{t('common.loading')}</Text>
-      </View>
-    );
-  }
+  if (isLoading) return <SkeletonScreen variant="detail" />;
 
   // Gestion des erreurs
   if (error || !listing) {
@@ -253,11 +149,7 @@ const LogementDetailScreen = () => {
       <View style={styles.errorContainer}>
         <MaterialIcons name="error-outline" size={64} color="#e57373" />
         <Text style={styles.errorText}>{error || t('common.unknownError')}</Text>
-        <Button 
-          mode="contained" 
-          onPress={() => navigation.goBack()}
-          style={{ marginTop: 20 }}
-        >
+        <Button mode="contained" onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
           {t('common.back')}
         </Button>
       </View>
@@ -265,80 +157,94 @@ const LogementDetailScreen = () => {
   }
 
   // Déterminer si le logement est adapté pour certains types de locataires
-  const isSuitableForStudents = listing.amenities.some(a => 
-    a.toLowerCase().includes('bureau') || 
-    a.toLowerCase().includes('wifi') || 
-    a.toLowerCase().includes('étude')
+  const isSuitableForStudents = (listing.amenities || []).some(
+    a =>
+      a.toLowerCase().includes('bureau') ||
+      a.toLowerCase().includes('wifi') ||
+      a.toLowerCase().includes('étude'),
   );
-  
-  const isLongTermFriendly = listing.size >= 40 && listing.bedrooms >= 1;
+
+  const isLongTermFriendly = (listing.size || 0) >= 40 && (listing.bedrooms || 0) >= 1;
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
-      
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+
       {/* Header avec bouton retour */}
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
           onPress={() => navigation.goBack()}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.gray[800]} />
+          <Ionicons name="arrow-back" size={24} color={colors.ink} />
         </TouchableOpacity>
+        <Text style={styles.headerTitle}>{t('pro.propertyTitle')}</Text>
         <View style={styles.headerActions}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.headerActionButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('property.contactOwner')}
+            onPress={handleContact}
+          >
+            <MaterialIcons name="chat-bubble-outline" size={21} color={colors.ink} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerActionButton}
+            accessibilityRole="button"
+            accessibilityLabel="Partager ce logement"
             onPress={handleShare}
           >
-            <Ionicons name="share-outline" size={22} color={colors.gray[800]} />
+            <Ionicons name="share-outline" size={22} color={colors.ink} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.headerActionButton}>
+          <View style={styles.headerActionButton}>
             <FavoriteButton
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
               propertyId={propertyId}
               onPress={handleFavoriteToggle}
               size={22}
               showBackground={false}
             />
-          </TouchableOpacity>
+          </View>
         </View>
       </View>
-      
-      <ScrollView 
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {(reviewError || favoriteError) && (
+          <Text accessibilityRole="alert">{reviewError || favoriteError}</Text>
+        )}
         {/* Carousel d'images */}
         <View style={styles.carouselContainer}>
-          <ImageCarousel 
-            images={listing.images.length > 0 ? mockImages : []} 
-            height={280}
+          <ImageCarousel
+            key={propertyId}
+            images={listing.images.length > 0 ? listing.images : []}
+            height={Math.min(480, (width - 32) * 0.82)}
           />
-          
+
           {/* Badge disponibilité */}
-          <Animated.View 
-            entering={Animated.SlideInUp ? Animated.SlideInUp.duration(400).delay(200) : undefined}
-            style={styles.availabilityBadgeContainer}
-          >
-            <Surface style={[
-              styles.availabilityBadge, 
-              { 
-                backgroundColor: listing.available 
-                  ? '#e6f7ed' 
-                  : '#ffeded',
-                borderColor: listing.available 
-                  ? '#4acf8c' 
-                  : '#f27272' 
-              }
-            ]}>
-              <MaterialIcons 
-                name={listing.available ? "check-circle" : "cancel"} 
-                size={18} 
-                color={listing.available ? '#4acf8c' : '#f27272'} 
+          <Animated.View style={styles.availabilityBadgeContainer}>
+            <Surface
+              elevation={0}
+              style={[
+                styles.availabilityBadge,
+                {
+                  backgroundColor: listing.available ? colors.primaryLight : '#ffeded',
+                  borderColor: listing.available ? colors.primary : '#f27272',
+                },
+              ]}
+            >
+              <MaterialIcons
+                name={listing.available ? 'check-circle' : 'cancel'}
+                size={18}
+                color={listing.available ? colors.primary : '#f27272'}
               />
-              <Text style={[
-                styles.availabilityText,
-                { color: listing.available ? '#1f9d58' : '#d42e2e' }
-              ]}>
+              <Text
+                style={[
+                  styles.availabilityText,
+                  { color: listing.available ? colors.primaryDark : '#d42e2e' },
+                ]}
+              >
                 {listing.available ? t('property.available') : t('property.unavailable')}
               </Text>
             </Surface>
@@ -346,63 +252,42 @@ const LogementDetailScreen = () => {
         </View>
 
         {/* Informations principales */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400) : undefined}
-          style={styles.mainInfoContainer}
-        >
+        <Animated.View style={styles.mainInfoContainer}>
           <Text style={styles.title}>{listing.title}</Text>
-          
+
           <View style={styles.locationRow}>
-            <MaterialIcons name="place" size={20} color={colors.gray[600]} />
+            <MaterialIcons name="place" size={18} color={colors.primary} />
             <Text style={styles.location}>
-              {listing.location.district ? `${listing.location.district}, ` : ''}
-              {listing.location.city}
+              {listing.location?.district ? `${listing.location?.district}, ` : ''}
+              {listing.location?.city}
             </Text>
           </View>
-          
+
           {/* Type de logement et contrat */}
           <View style={styles.contractTypeContainer}>
-            <Chip 
-              style={styles.typeChip} 
-              textStyle={styles.typeChipText}
-            >
-              {listing.type || 'Logement'}
-            </Chip>
-            
-            <Chip 
-              style={[styles.typeChip, styles.contractChip]} 
-              textStyle={styles.typeChipText}
-              icon="calendar-range"
-            >
-              Court et long terme
-            </Chip>
+            <View style={styles.typeChip}>
+              <Text style={styles.typeChipText}>
+                {t(`property.types.${listing.type}`, { defaultValue: listing.type || 'Logement' })}
+              </Text>
+            </View>
+
+            <View style={[styles.typeChip, styles.contractChip]}>
+              <MaterialIcons
+                name="date-range"
+                size={12}
+                color={colors.inkMid}
+                style={{ marginRight: 4 }}
+              />
+              <Text style={styles.typeChipText}>{t('pro.monthlyRental')}</Text>
+            </View>
           </View>
-          
-          {/* Options de prix (nuit/mois) */}
-          <View style={styles.priceOptionsContainer}>
-            <SegmentedButtons
-              value={priceMode}
-              onValueChange={setPriceMode}
-              buttons={[
-                { value: 'nightly', label: t('property.perNight') },
-                { value: 'monthly', label: t('property.perMonth') }
-              ]}
-              style={styles.segmentedButtons}
-            />
-          </View>
-          
+
           {/* Affichage du prix */}
           <View style={styles.priceContainer}>
-            <Text style={styles.price}>
-              {priceMode === 'nightly' 
-                ? formatPrice(listing.price, listing.currency)
-                : formatPrice(calculateMonthlyPrice(listing.price), listing.currency)}
-              <Text style={styles.priceUnit}>
-                {priceMode === 'nightly' ? '/nuit' : '/mois'}
-              </Text>
-            </Text>
+            <Text style={styles.price}>{formatPrice(listing.price, listing.currency)}</Text>
+            <Text style={styles.priceUnit}>{t('property.perMonth')}</Text>
           </View>
-          
+
           {/* Badges pour les types de séjour adaptés */}
           <View style={styles.suitableForContainer}>
             {isLongTermFriendly && (
@@ -411,7 +296,7 @@ const LogementDetailScreen = () => {
                 <Text style={styles.suitableText}>{t('property.suitableLongTerm')}</Text>
               </View>
             )}
-            
+
             {isSuitableForStudents && (
               <View style={styles.suitableBadge}>
                 <MaterialIcons name="school" size={16} color={colors.primary} />
@@ -419,152 +304,131 @@ const LogementDetailScreen = () => {
               </View>
             )}
           </View>
-          
+
           <View style={styles.infoRow}>
             <View style={styles.infoItem}>
               <MaterialIcons name="king-bed" size={22} color={colors.primary} />
               <Text style={styles.infoText}>
-                {listing.bedrooms} {listing.bedrooms > 1 ? t('property.bedroomsPlural') : t('property.bedroomsSingular')}
+                {listing.bedrooms || 0}{' '}
+                {(listing.bedrooms || 0) > 1
+                  ? t('property.bedroomsPlural')
+                  : t('property.bedroomsSingular')}
               </Text>
             </View>
-            
+
             <View style={styles.infoItem}>
               <MaterialIcons name="bathtub" size={22} color={colors.primary} />
               <Text style={styles.infoText}>
-                {listing.bathrooms} {listing.bathrooms > 1 ? t('property.bathroomsPlural') : t('property.bathroomsSingular')}
+                {listing.bathrooms || 0}{' '}
+                {(listing.bathrooms || 0) > 1
+                  ? t('property.bathroomsPlural')
+                  : t('property.bathroomsSingular')}
               </Text>
             </View>
-            
-            <View style={styles.infoItem}>
-              <MaterialIcons name="straighten" size={22} color={colors.primary} />
-              <Text style={styles.infoText}>{listing.size} m²</Text>
-            </View>
+
+            {!!listing.size && (
+              <View style={styles.infoItem}>
+                <MaterialIcons name="straighten" size={22} color={colors.primary} />
+                <Text style={styles.infoText}>{listing.size} m²</Text>
+              </View>
+            )}
           </View>
         </Animated.View>
 
-        <Divider style={styles.divider} />
-
         {/* Description */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(100) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('property.description')} 
-            icon="info-outline"
-          />
-          
+        <Animated.View style={styles.section}>
+          <View style={styles.sectionSeparator} />
+          <SectionTitle title={t('property.description')} icon="info-outline" />
+
           <Text style={styles.description}>{listing.description}</Text>
         </Animated.View>
 
-        <Divider style={styles.divider} />
-
         {/* Conditions de location */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(150) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('property.contract')} 
-            icon="description"
-          />
-          
+        <Animated.View style={styles.section}>
+          <View style={styles.sectionSeparator} />
+          <SectionTitle title={t('property.contract.title')} icon="description" />
+
           <View style={styles.contractDetailsContainer}>
             <View style={styles.contractDetailItem}>
               <MaterialIcons name="timer" size={20} color={colors.primary} />
               <View>
                 <Text style={styles.contractDetailTitle}>{t('property.contract.minDuration')}</Text>
-                <Text style={styles.contractDetailText}>{t('property.contract.oneMonthRecommended')}</Text>
+                <Text style={styles.contractDetailText}>
+                  {t('pro.months', { count: listing.minDurationMonths ?? 1 })}
+                </Text>
               </View>
             </View>
-            
+
             <View style={styles.contractDetailItem}>
               <MaterialIcons name="account-balance-wallet" size={20} color={colors.primary} />
               <View>
                 <Text style={styles.contractDetailTitle}>{t('property.contract.deposit')}</Text>
-                <Text style={styles.contractDetailText}>{formatPrice(listing.price * 2, listing.currency)}</Text>
+                <Text style={styles.contractDetailText}>
+                  {formatPrice(listing.deposit ?? 0, listing.currency)}
+                </Text>
               </View>
             </View>
-            
+
             <View style={styles.contractDetailItem}>
               <MaterialIcons name="event-available" size={20} color={colors.primary} />
               <View>
                 <Text style={styles.contractDetailTitle}>{t('property.contract.notice')}</Text>
-                <Text style={styles.contractDetailText}>{t('property.contract.noticeDetails')}</Text>
+                <Text style={styles.contractDetailText}>
+                  {t('pro.days', { count: listing.noticePeriodDays ?? 30 })}
+                </Text>
               </View>
             </View>
-            
+
             <View style={styles.contractDetailItem}>
               <MaterialIcons name="attach-money" size={20} color={colors.primary} />
               <View>
                 <Text style={styles.contractDetailTitle}>{t('property.contract.included')}</Text>
-                <Text style={styles.contractDetailText}>{t('property.contract.utilities')}</Text>
               </View>
             </View>
           </View>
         </Animated.View>
 
-        <Divider style={styles.divider} />
-
         {/* Commodités */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(200) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('property.amenities')} 
-            icon="hotel-class"
-          />
-          
+        <Animated.View style={styles.section}>
+          <View style={styles.sectionSeparator} />
+          <SectionTitle title={t('property.amenities')} icon="hotel-class" />
+
           <View style={styles.amenitiesContainer}>
-            {listing.amenities.map((amenity, index) => (
+            {(listing.amenities || []).map((amenity, index) => (
               <AmenityTag key={index} label={amenity} />
             ))}
           </View>
         </Animated.View>
 
-        <Divider style={styles.divider} />
-
         {/* Localisation sur la carte */}
-        {listing.location.coordinates && (
-          <Animated.View 
-            entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(300) : undefined}
-            style={styles.section}
-          >
-            <SectionTitle 
-              title={t('property.location')} 
-              icon="place"
-            />
-            
+        {listing.location?.coordinates && (
+          <Animated.View style={styles.section}>
+            <View style={styles.sectionSeparator} />
+            <SectionTitle title={t('property.location')} icon="place" />
+
             <View style={styles.mapContainer}>
               <View style={styles.mapWrapper}>
-                <MapView
+                <PropertyMap
                   style={styles.map}
                   initialRegion={{
-                    latitude: listing.location.coordinates.latitude,
-                    longitude: listing.location.coordinates.longitude,
+                    latitude: listing.location?.coordinates.latitude,
+                    longitude: listing.location?.coordinates.longitude,
                     latitudeDelta: 0.01,
                     longitudeDelta: 0.01,
                   }}
-                  zoomEnabled={false}
-                  rotateEnabled={false}
-                  scrollEnabled={false}
-                >
-                  <Marker
-                    coordinate={{
+                  interactive={false}
+                  markers={[
+                    {
+                      id: listing.id,
                       latitude: listing.location.coordinates.latitude,
                       longitude: listing.location.coordinates.longitude,
-                    }}
-                    title={listing.title}
-                    description={listing.location.address}
-                  />
-                </MapView>
+                      title: listing.title,
+                    },
+                  ]}
+                />
               </View>
-              
-              <TouchableOpacity 
-                style={styles.viewOnMapButton}
-                onPress={handleViewOnMap}
-              >
+
+              <TouchableOpacity style={styles.viewOnMapButton} onPress={handleViewOnMap}>
                 <Text style={styles.viewOnMapText}>{t('property.viewOnMap')}</Text>
                 <MaterialIcons name="arrow-forward" size={16} color={colors.primary} />
               </TouchableOpacity>
@@ -572,127 +436,80 @@ const LogementDetailScreen = () => {
           </Animated.View>
         )}
 
-        <Divider style={styles.divider} />
-
-        {/* Services à proximité */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(350) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('property.nearbyServices')} 
-            icon="location-city"
-          />
-          
-          <View style={styles.nearbyServicesContainer}>
-            <View style={styles.nearbyService}>
-              <MaterialIcons name="school" size={18} color={colors.gray[700]} />
-              <Text style={styles.nearbyServiceText}>{t('property.nearby.university', { distance: 500 })}</Text>
-            </View>
-            
-            <View style={styles.nearbyService}>
-              <MaterialIcons name="shopping-cart" size={18} color={colors.gray[700]} />
-              <Text style={styles.nearbyServiceText}>{t('property.nearby.market', { distance: 800 })}</Text>
-            </View>
-            
-            <View style={styles.nearbyService}>
-              <MaterialIcons name="local-hospital" size={18} color={colors.gray[700]} />
-              <Text style={styles.nearbyServiceText}>{t('property.nearby.hospital', { distance: 1200 })}</Text>
-            </View>
-            
-            <View style={styles.nearbyService}>
-              <MaterialIcons name="restaurant" size={18} color={colors.gray[700]} />
-              <Text style={styles.nearbyServiceText}>{t('property.nearby.restaurants', { distance: 300 })}</Text>
-            </View>
-          </View>
-        </Animated.View>
-
-        <Divider style={styles.divider} />
-
         {/* Informations pratiques */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(400) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('property.practicalInfo')} 
-            icon="info"
-          />
-          
+        <Animated.View style={styles.section}>
+          <View style={styles.sectionSeparator} />
+          <SectionTitle title={t('property.practicalInfo')} icon="info" />
+
           <View style={styles.infoSection}>
             <View style={styles.infoItem}>
               <MaterialIcons name="calendar-today" size={20} color={colors.primary} />
-              <Text style={styles.infoText}>{t('property.availableSince', { date: new Date(listing.createdAt).toLocaleDateString() })}</Text>
+              <Text style={styles.infoText}>
+                {t('property.availableSince', {
+                  date: new Date(listing.createdAt).toLocaleDateString(),
+                })}
+              </Text>
             </View>
-            
+
             <View style={styles.infoItem}>
               <MaterialIcons name="access-time" size={20} color={colors.primary} />
-              <Text style={styles.infoText}>Type de bail: flexible</Text>
+              <Text style={styles.infoText}>{t('property.leaseType')}</Text>
             </View>
-            
+
             <View style={styles.infoItem}>
               <MaterialIcons name="people" size={20} color={colors.primary} />
-              <Text style={styles.infoText}>{t('property.occupancy', { max: listing.bedrooms * 2 })}</Text>
+              <Text style={styles.infoText}>
+                {t('property.occupancy', { max: listing.maxGuests ?? 1 })}
+              </Text>
             </View>
           </View>
         </Animated.View>
 
-        <Divider style={styles.divider} />
-
         {/* Coordonnées du propriétaire */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(500) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('property.host')} 
-            icon="person"
-          />
-          
+        <Animated.View style={styles.section}>
+          <View style={styles.sectionSeparator} />
+          <SectionTitle title={t('property.host')} icon="person" />
+
           <View style={styles.ownerCard}>
             <View style={styles.ownerInfo}>
               <View style={styles.ownerIconContainer}>
                 <MaterialIcons name="person" size={24} color={colors.white} />
               </View>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.ownerName}>{listing.owner?.name}</Text>
-                <Text style={styles.ownerContact}>
-                  {listing.owner?.phone}
-                </Text>
+                {listing.owner?.phone && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={t('property.call')}
+                    onPress={() => Linking.openURL('tel:' + listing.owner?.phone)}
+                    style={{ minHeight: 44, justifyContent: 'center' }}
+                  >
+                    <Text style={styles.ownerContact}>{listing.owner.phone}</Text>
+                  </TouchableOpacity>
+                )}
               </View>
+              <TouchableOpacity style={styles.contactOwnerButton} onPress={handleContact}>
+                <Text style={styles.contactOwnerButtonText}>{t('property.contactOwner')}</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </Animated.View>
 
-        <Divider style={styles.divider} />
-
         {/* Section des avis */}
-        <Animated.View 
-          entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(450) : undefined}
-          style={styles.section}
-        >
-          <SectionTitle 
-            title={t('reviews.title')} 
-            icon="star"
-          />
-          
+        <Animated.View style={styles.section}>
+          <View style={styles.sectionSeparator} />
+          <SectionTitle title={t('reviews.title')} icon="star" />
+
           {propertyReviews.length > 0 ? (
             <View style={styles.reviewsContainer}>
               {/* En-tête avec note moyenne et filtres */}
               <View style={styles.reviewsHeader}>
                 <View style={styles.ratingOverview}>
                   <Text style={styles.averageRating}>{averageRating.toFixed(1)}</Text>
-                  <RatingStars 
-                    rating={averageRating} 
-                    size={18} 
-                    disabled={true}
-                    color="#FFB100"
-                  />
-                  <Text style={styles.reviewCount}>
-                    ({propertyReviews.length} avis)
-                  </Text>
+                  <RatingStars rating={averageRating} size={18} disabled={true} color="#FFB100" />
+                  <Text style={styles.reviewCount}>({propertyReviews.length} avis)</Text>
                 </View>
-                
+
                 {/* Sélecteur de tri */}
                 {propertyReviews.length > 1 && (
                   <View style={styles.sortContainer}>
@@ -701,23 +518,29 @@ const LogementDetailScreen = () => {
                       style={styles.sortButton}
                       onPress={() => {
                         // Cycle entre les options de tri
-                        const orders: ('recent' | 'highest' | 'lowest')[] = ['recent', 'highest', 'lowest'];
+                        const orders: ('recent' | 'highest' | 'lowest')[] = [
+                          'recent',
+                          'highest',
+                          'lowest',
+                        ];
                         const currentIndex = orders.indexOf(reviewSortOrder);
                         const nextIndex = (currentIndex + 1) % orders.length;
                         setReviewSortOrder(orders[nextIndex]);
                       }}
                     >
                       <Text style={styles.sortButtonText}>
-                        {reviewSortOrder === 'recent' ? t('reviews.sortRecent') : 
-                         reviewSortOrder === 'highest' ? t('reviews.sortHighest') : 
-                         t('reviews.sortLowest')}
+                        {reviewSortOrder === 'recent'
+                          ? t('reviews.sortRecent')
+                          : reviewSortOrder === 'highest'
+                            ? t('reviews.sortHighest')
+                            : t('reviews.sortLowest')}
                       </Text>
                       <Ionicons name="chevron-down" size={14} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
                 )}
               </View>
-              
+
               {/* Liste des avis */}
               <View style={styles.reviewsList}>
                 {displayedReviews.map((review, index) => (
@@ -727,7 +550,7 @@ const LogementDetailScreen = () => {
                     style={{ marginBottom: spacing[3] }}
                   />
                 ))}
-                
+
                 {/* Bouton pour voir plus d'avis */}
                 {propertyReviews.length > 3 && !showAllReviews && (
                   <TouchableOpacity
@@ -741,7 +564,7 @@ const LogementDetailScreen = () => {
                   </TouchableOpacity>
                 )}
               </View>
-              
+
               {/* Bouton pour ajouter un avis */}
               <Button
                 mode="outlined"
@@ -755,9 +578,7 @@ const LogementDetailScreen = () => {
             </View>
           ) : (
             <View style={styles.noReviewsContainer}>
-              <Text style={styles.noReviewsText}>
-                {t('reviews.noReviews')}
-              </Text>
+              <Text style={styles.noReviewsText}>{t('reviews.noReviews')}</Text>
               <Button
                 mode="contained"
                 icon="star-outline"
@@ -770,142 +591,158 @@ const LogementDetailScreen = () => {
             </View>
           )}
         </Animated.View>
-        
-        {/* Espace pour le bouton fixed en bas */}
-        <View style={{ height: 80 }} />
       </ScrollView>
-      
-      {/* Boutons de contact */}
-      <Animated.View 
-        entering={Animated.FadeInUp ? Animated.FadeInUp.duration(400).delay(300) : undefined}
-        style={styles.footerContainer}
-      >
-        <View style={styles.contactContainer}>
-          <Button 
-            mode="contained" 
-            icon="message-text-outline"
-            style={styles.contactButton}
-            contentStyle={styles.contactButtonContent}
-            buttonColor={colors.primary}
-            onPress={handleContact}
+
+      <View style={styles.footerContainer}>
+        <View style={styles.bookingBar}>
+          <View style={styles.bookingPrice}>
+            <Text style={styles.bookingAmount}>{formatPrice(listing.price, listing.currency)}</Text>
+            <Text style={styles.bookingPeriod}>{t('property.perMonth')}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.bookingAction}
+            accessibilityRole="button"
+            activeOpacity={0.82}
+            onPress={
+              listing.available && listing.owner?.id !== userId
+                ? () => navigation.navigate('BookingRequest', { propertyId: listing.id })
+                : handleContact
+            }
           >
-            {t('property.contactOwner')}
-          </Button>
-          
-          {listing.owner?.phone && (
-            <Button 
-              mode="outlined" 
-              icon="phone"
-              style={[styles.contactButton, styles.callButton]}
-              contentStyle={styles.contactButtonContent}
-              textColor={colors.primary}
-              onPress={() => Linking.openURL(`tel:${listing.owner?.phone}`)}
-            >
-              {t('property.call')}
-            </Button>
-          )}
+            <Text style={styles.bookingActionText}>
+              {t(
+                listing.available && listing.owner?.id !== userId
+                  ? 'property.requestBooking'
+                  : 'property.contactOwner',
+              )}
+            </Text>
+          </TouchableOpacity>
         </View>
-      </Animated.View>
+      </View>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  headerTitle: { flex: 1, marginLeft: 12, fontSize: 16, fontWeight: '600', color: colors.ink },
+  bookingBar: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  bookingPrice: { flex: 1, gap: 2 },
+  bookingAmount: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.ink },
+  bookingPeriod: { fontSize: 12, color: colors.inkSubtle },
+  bookingAction: {
+    flex: 1.15,
+    backgroundColor: colors.accent,
+    borderRadius: 10,
+    minHeight: 52,
+    padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookingActionText: {
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '700',
+    color: colors.onAccent,
+    textAlign: 'center',
+  },
   container: {
     flex: 1,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing[4],
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 0 + spacing[2] : spacing[2],
-    zIndex: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.white,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.95)',
     justifyContent: 'center',
     alignItems: 'center',
-    ...shadows.sm,
   },
   headerActions: {
     flexDirection: 'row',
   },
   headerActionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.white,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.95)',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: spacing[2],
-    ...shadows.sm,
   },
   carouselContainer: {
     position: 'relative',
+    marginHorizontal: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   scrollContent: {
-    paddingBottom: 16,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+    paddingBottom: 24,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.background,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    backgroundColor: colors.white,
+    backgroundColor: colors.background,
   },
   errorText: {
     marginTop: 16,
     fontSize: 16,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
     textAlign: 'center',
   },
   availabilityBadgeContainer: {
-    position: 'absolute',
-    bottom: 16,
-    left: 16,
-    zIndex: 10,
+    alignSelf: 'flex-start',
+    marginHorizontal: 8,
+    marginTop: 12,
   },
   availabilityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 6,
   },
   availabilityText: {
     marginLeft: 6,
-    fontWeight: 'bold',
-    fontSize: 14,
+    fontWeight: '600',
+    fontSize: 12,
   },
   mainInfoContainer: {
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[4],
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 8,
   },
   title: {
-    fontSize: typography.fontSize.xl,
-    fontWeight: 'bold',
-    color: colors.gray[900],
-    marginBottom: spacing[2],
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 8,
   },
   locationRow: {
     flexDirection: 'row',
@@ -914,7 +751,7 @@ const styles = StyleSheet.create({
   },
   location: {
     fontSize: typography.fontSize.base,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
     marginLeft: 4,
   },
   contractTypeContainer: {
@@ -923,37 +760,51 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   typeChip: {
-    backgroundColor: colors.primary + '20',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
     marginRight: spacing[2],
     marginBottom: spacing[2],
   },
   contractChip: {
-    backgroundColor: colors.gray[200],
+    // inherits typeChip styles
   },
-  typeChipText: { 
-    color: colors.primary,
+  typeChipText: {
+    fontSize: typography.fontSize.xs,
+    color: colors.inkMid,
     fontWeight: '600',
   },
   priceOptionsContainer: {
     marginBottom: spacing[3],
   },
   segmentedButtons: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   priceContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing[3],
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    paddingVertical: 14,
+    marginBottom: 16,
+    gap: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   price: {
-    fontSize: typography.fontSize.xl,
-    fontWeight: 'bold',
-    color: colors.primary,
+    fontSize: 26,
+    fontWeight: '700',
+    color: colors.ink,
   },
   priceUnit: {
-    fontSize: typography.fontSize.base,
-    fontWeight: 'normal',
-    color: colors.gray[600],
+    fontSize: typography.fontSize.sm,
+    fontWeight: '400',
+    color: colors.inkSubtle,
+    marginLeft: 4,
   },
   suitableForContainer: {
     flexDirection: 'row',
@@ -963,7 +814,9 @@ const styles = StyleSheet.create({
   suitableBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.gray[100],
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingVertical: spacing[1],
     paddingHorizontal: spacing[2],
     borderRadius: borderRadius.full,
@@ -972,11 +825,13 @@ const styles = StyleSheet.create({
   },
   suitableText: {
     fontSize: typography.fontSize.sm,
-    color: colors.gray[800],
+    color: colors.inkMid,
     marginLeft: 6,
   },
   infoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 12,
     justifyContent: 'space-between',
     marginBottom: spacing[2],
   },
@@ -988,21 +843,27 @@ const styles = StyleSheet.create({
   infoText: {
     marginLeft: 8,
     fontSize: typography.fontSize.sm,
-    color: colors.gray[700],
+    color: colors.inkMid,
   },
-  divider: {
-    marginVertical: spacing[4],
+  sectionSeparator: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginBottom: spacing[4],
   },
   section: {
-    paddingHorizontal: spacing[4],
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    backgroundColor: colors.surface,
   },
   description: {
     fontSize: typography.fontSize.base,
     lineHeight: 24,
-    color: colors.gray[700],
+    color: colors.inkMid,
+    marginBottom: spacing[4],
   },
   contractDetailsContainer: {
     marginTop: spacing[2],
+    marginBottom: spacing[4],
   },
   contractDetailItem: {
     flexDirection: 'row',
@@ -1011,12 +872,12 @@ const styles = StyleSheet.create({
   contractDetailTitle: {
     fontSize: typography.fontSize.sm,
     fontWeight: '600',
-    color: colors.gray[800],
+    color: colors.ink,
     marginLeft: spacing[2],
   },
   contractDetailText: {
     fontSize: typography.fontSize.sm,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
     marginLeft: spacing[2],
     marginTop: 2,
   },
@@ -1024,9 +885,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing[2],
+    marginBottom: spacing[4],
   },
   nearbyServicesContainer: {
     marginTop: spacing[2],
+    marginBottom: spacing[4],
   },
   nearbyService: {
     flexDirection: 'row',
@@ -1035,45 +898,50 @@ const styles = StyleSheet.create({
   },
   nearbyServiceText: {
     fontSize: typography.fontSize.sm,
-    color: colors.gray[700],
+    color: colors.inkMid,
     marginLeft: spacing[2],
   },
   mapContainer: {
-    borderRadius: borderRadius.lg,
+    borderRadius: borderRadius.card,
     overflow: 'hidden',
-    ...shadows.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing[4],
   },
   mapWrapper: {
-    borderRadius: borderRadius.lg,
+    borderTopLeftRadius: borderRadius.card,
+    borderTopRightRadius: borderRadius.card,
     overflow: 'hidden',
   },
   map: {
     height: 180,
-    borderRadius: borderRadius.lg,
   },
   viewOnMapButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing[3],
-    backgroundColor: colors.gray[100],
+    backgroundColor: colors.surfaceSunken,
   },
   viewOnMapText: {
     marginRight: 8,
     fontWeight: '500',
     color: colors.primary,
+    fontSize: typography.fontSize.sm,
   },
   infoSection: {
     gap: spacing[3],
+    marginBottom: spacing[4],
   },
   ownerCard: {
-    padding: spacing[4],
-    backgroundColor: colors.gray[100],
-    borderRadius: borderRadius.lg,
+    paddingVertical: 16,
+    marginBottom: 16,
   },
   ownerInfo: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    gap: 12,
   },
   ownerIconContainer: {
     width: 48,
@@ -1086,38 +954,73 @@ const styles = StyleSheet.create({
   },
   ownerName: {
     fontSize: typography.fontSize.lg,
-    fontWeight: 'bold',
-    color: colors.gray[900],
+    fontWeight: '600',
+    color: colors.ink,
     marginBottom: 4,
   },
   ownerContact: {
     fontSize: typography.fontSize.base,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
+  },
+  contactOwnerButton: {
+    backgroundColor: colors.primaryLight,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 44,
+    maxWidth: '100%',
+  },
+  contactOwnerButtonText: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   footerContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: colors.white,
-    paddingVertical: spacing[3],
-    paddingHorizontal: spacing[4],
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+    backgroundColor: colors.surface,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     borderTopWidth: 1,
-    borderTopColor: colors.gray[200],
+    borderTopColor: colors.border,
   },
   contactContainer: {
     flexDirection: 'row',
   },
   contactButton: {
     flex: 1,
-    borderRadius: borderRadius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+    borderRadius: borderRadius.md,
+    minHeight: 48,
+    padding: 8,
   },
-  contactButtonContent: {
-    paddingVertical: spacing[1],
+  contactButtonText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    color: colors.primary,
+    fontSize: typography.fontSize.base,
+    fontWeight: '600',
   },
   callButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 12,
-    borderColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.md,
+    minHeight: 48,
+    paddingHorizontal: spacing[3],
+  },
+  callButtonText: {
+    color: colors.inkMid,
+    fontSize: typography.fontSize.base,
+    fontWeight: '500',
   },
   reviewsContainer: {
     marginTop: spacing[2],
@@ -1135,12 +1038,12 @@ const styles = StyleSheet.create({
   averageRating: {
     fontSize: typography.fontSize.xl,
     fontWeight: 'bold',
-    color: colors.gray[800],
+    color: colors.ink,
     marginRight: spacing[2],
   },
   reviewCount: {
     fontSize: typography.fontSize.sm,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
     marginLeft: spacing[2],
   },
   sortContainer: {
@@ -1149,7 +1052,7 @@ const styles = StyleSheet.create({
   },
   sortLabel: {
     fontSize: typography.fontSize.xs,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
   },
   sortButton: {
     flexDirection: 'row',
@@ -1181,16 +1084,20 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     borderRadius: borderRadius.md,
     marginVertical: spacing[2],
+    marginBottom: spacing[4],
   },
   noReviewsContainer: {
-    backgroundColor: colors.gray[50],
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: borderRadius.md,
     padding: spacing[4],
     alignItems: 'center',
+    marginBottom: spacing[4],
   },
   noReviewsText: {
     fontSize: typography.fontSize.base,
-    color: colors.gray[600],
+    color: colors.inkSubtle,
     textAlign: 'center',
     marginBottom: spacing[3],
   },
@@ -1199,4 +1106,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default LogementDetailScreen; 
+export default LogementDetailScreen;

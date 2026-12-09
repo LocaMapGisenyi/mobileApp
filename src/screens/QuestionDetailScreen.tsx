@@ -1,14 +1,8 @@
+import { SkeletonScreen } from '../components/ContentSkeleton';
 import React, { useState, useEffect } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  ScrollView, 
-  TouchableOpacity, 
-  StatusBar, 
-  SafeAreaView,
-  Share
-} from 'react-native';
-import { Text, Divider, IconButton, useTheme, ActivityIndicator } from 'react-native-paper';
+import { StyleSheet, View, ScrollView, TouchableOpacity, StatusBar, Share } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, Divider, IconButton, useTheme } from 'react-native-paper';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -130,16 +124,7 @@ const QuestionDetailScreen = () => {
   };
   
   // Afficher un indicateur de chargement
-  if (isLoading) {
-    return (
-      <SafeAreaView style={[styles.centeredContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.onSurfaceVariant }]}>
-          {t('common.loading')}
-        </Text>
-      </SafeAreaView>
-    );
-  }
+  if (isLoading) return <SkeletonScreen variant="article" />;
   
   // Si la question n'existe pas
   if (!question) {
@@ -335,13 +320,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing[4],
   },
   h1: {
-    fontSize: typography.fontSize.h2,
+    fontSize: typography.fontSize['2xl'],
     fontWeight: 'bold',
     marginTop: spacing[4],
     marginBottom: spacing[3],
   },
   h2: {
-    fontSize: typography.fontSize.h3,
+    fontSize: typography.fontSize.xl,
     fontWeight: 'bold',
     marginTop: spacing[3],
     marginBottom: spacing[2],

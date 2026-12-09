@@ -1,329 +1,178 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  StyleSheet,
-  View,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
+  ActivityIndicator,
+  Keyboard,
   Pressable,
-  Image,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { Text, Button, TouchableRipple, TextInput, HelperText } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AuthStackParamList } from '../navigation/AuthNavigator';
-import { Ionicons } from '@expo/vector-icons';
-import { useUserActions } from '../store/user';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { colors, spacing, typography, shadows, borderRadius } from '../theme';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { AuthStackParamList } from '../navigation/AuthNavigator';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useUserStore } from '../store/user';
+import { colors } from '../theme';
+import TextInputField from '../components/TextInputField';
+import AuthLayout from '../components/AuthLayout';
+import { loginErrorKey } from '../utils/loginError';
 
-type LoginScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const LoginScreen = () => {
-  const navigation = useNavigation<LoginScreenNavigationProp>();
-  const { login } = useUserActions();
+export default function LoginScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList, 'Login'>>();
   const { t } = useTranslation();
-  
-  // État local pour les erreurs
+  const login = useUserStore(s => s.actions.login);
+  const passwordRef = useRef<TextInput>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const sending = useRef(false);
   const [error, setError] = useState('');
-
-  // Fonction de connexion simulée
-  const handleLogin = async () => {
+  const [touched, setTouched] = useState(false);
+  const emailError = touched
+    ? !email.trim()
+      ? t('errors.requiredField')
+      : !EMAIL_RE.test(email.trim())
+        ? t('errors.invalidEmail')
+        : ''
+    : '';
+  const submit = async () => {
+    if (sending.current) return;
+    setTouched(true);
+    setError('');
+    if (!EMAIL_RE.test(email.trim()) || !password.trim()) return;
+    Keyboard.dismiss();
+    sending.current = true;
     setLoading(true);
     setError('');
-    
     try {
-      // Simuler un délai de connexion
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      
-      // Connecter l'utilisateur avec des données factices
-      await login({
-        fullName: 'Utilisateur Test',
-        email: 'user@example.com',
-        authProvider: 'manual'
-      });
-    } catch (err) {
-      setError(t('errors.invalidCredentials'));
+      await login(email.trim(), password);
+    } catch (failure) {
+      setError(t(loginErrorKey(failure)));
     } finally {
+      sending.current = false;
       setLoading(false);
     }
   };
-
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
-      >
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="close" size={24} color={colors.gray[800]} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t('auth.login')}</Text>
-        </View>
-        
-        <ScrollView 
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+    <AuthLayout title={t('pro.loginTitle')} subtitle={t('pro.loginSubtitle')}>
+      <View style={s.form}>
+        <TextInputField
+          label={t('auth.email')}
+          value={email}
+          onChangeText={value => {
+            setEmail(value);
+            setError('');
+          }}
+          icon="email-outline"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          returnKeyType="next"
+          placeholder={t('auth.emailPlaceholder')}
+          touched={touched}
+          error={emailError}
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          editable={!loading}
+        />
+        <TextInputField
+          ref={passwordRef}
+          label={t('auth.password')}
+          value={password}
+          onChangeText={value => {
+            setPassword(value);
+            setError('');
+          }}
+          icon="lock-outline"
+          secureTextEntry
+          returnKeyType="done"
+          onSubmitEditing={() => void submit()}
+          placeholder={t('auth.passwordPlaceholder')}
+          touched={touched}
+          error={touched && !password.trim() ? t('errors.requiredField') : ''}
+          editable={!loading}
+        />
+        <Pressable
+          onPress={() => navigation.navigate('ResetPassword')}
+          accessibilityRole="button"
+          style={s.forgot}
         >
-          <View style={styles.formContainer}>
-            {/* Sélecteur de pays/région */}
-            <Animated.View 
-              entering={FadeInDown.delay(200).duration(500)} 
-              style={styles.countrySelector}
-            >
-              <View>
-                <Text style={styles.inputLabel}>{t('auth.country')}</Text>
-                <Text style={styles.countryValue}>{t('auth.rwanda')} (+250)</Text>
-              </View>
-              <Ionicons name="chevron-down" size={20} color={colors.gray[700]} />
-            </Animated.View>
-            
-            {/* Champ téléphone */}
-            <Animated.View 
-              entering={FadeInDown.delay(300).duration(500)} 
-              style={styles.phoneInputContainer}
-            >
-              <Text style={styles.inputLabel}>{t('auth.phoneNumber')}</Text>
-              <TouchableRipple
-                style={styles.phoneInput}
-                onPress={() => {}}
-                rippleColor="rgba(0, 0, 0, 0.04)"
-              >
-                <View style={styles.phoneInputInner}>
-                  <Text style={styles.phoneInputText}>{t('auth.enterYourNumber')}</Text>
-                </View>
-              </TouchableRipple>
-            </Animated.View>
-            
-            <Animated.View 
-              entering={FadeInDown.delay(400).duration(500)} 
-              style={styles.disclaimer}
-            >
-              <Text style={styles.disclaimerText}>
-                {t('auth.disclaimerText')}
-              </Text>
-            </Animated.View>
-            
-            {/* Bouton de connexion */}
-            <Animated.View 
-              entering={FadeInDown.delay(500).duration(500)}
-              style={styles.buttonContainer}
-            >
-              <Button
-                mode="contained"
-                onPress={handleLogin}
-                loading={loading}
-                disabled={loading}
-                style={styles.continueButton}
-                contentStyle={styles.buttonContent}
-                labelStyle={styles.buttonLabel}
-              >
-                {t('common.continue')}
-              </Button>
-            </Animated.View>
-            
-            {/* Séparateur OU */}
-            <Animated.View 
-              entering={FadeInDown.delay(600).duration(500)}
-              style={styles.dividerContainer}
-            >
-              <View style={styles.divider} />
-              <Text style={styles.dividerText}>{t('common.or')}</Text>
-              <View style={styles.divider} />
-            </Animated.View>
-            
-            {/* Options alternatives de connexion */}
-            <Animated.View 
-              entering={FadeInDown.delay(700).duration(500)}
-              style={styles.socialButtonsContainer}
-            >
-              <TouchableOpacity style={[styles.socialButton, styles.googleButton]}>
-                <Ionicons name="logo-google" size={20} color={colors.white} />
-                <Text style={[styles.socialButtonText, styles.appleButtonText]}>
-                  {t('auth.continueWithGoogle')}
-                </Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity style={[styles.socialButton, styles.appleButton]}>
-                <Ionicons name="logo-apple" size={20} color={colors.white} />
-                <Text style={[styles.socialButtonText, styles.appleButtonText]}>
-                  {t('auth.continueWithApple')}
-                </Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity style={[styles.socialButton, styles.facebookButton]}>
-                <Ionicons name="logo-facebook" size={20} color={colors.white} />
-                <Text style={[styles.socialButtonText, styles.facebookButtonText]}>
-                  {t('auth.continueWithFacebook')}
-                </Text>
-              </TouchableOpacity>
-            </Animated.View>
+          <Text style={s.link}>{t('auth.forgotPassword')}</Text>
+        </Pressable>
+        {!!error && (
+          <View style={s.error}>
+            <MaterialIcons name="error-outline" size={20} color={colors.error} />
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.errorText}>
+              {error}
+            </Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        )}
+        <Pressable
+          disabled={loading}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: loading, busy: loading }}
+          onPress={() => void submit()}
+          style={({ pressed }) => [s.submit, pressed && s.pressed, loading && s.disabled]}
+        >
+          {loading ? (
+            <ActivityIndicator color={colors.onAccent} />
+          ) : (
+            <>
+              <Text style={s.submitText}>{t('auth.login')}</Text>
+              <MaterialIcons name="arrow-forward" size={21} color={colors.onAccent} />
+            </>
+          )}
+        </Pressable>
+      </View>
+      <View style={s.register}>
+        <Text style={s.subtitle}>{t('auth.noAccount')}</Text>
+        <Pressable
+          onPress={() => navigation.navigate('Register')}
+          accessibilityRole="button"
+          style={s.registerButton}
+        >
+          <Text style={s.link}>{t('auth.register')}</Text>
+        </Pressable>
+      </View>
+    </AuthLayout>
   );
-};
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.white,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: colors.white,
-  },
-  header: {
+}
+const s = StyleSheet.create({
+  subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkSubtle },
+  form: { gap: 2 },
+  forgot: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', marginBottom: 16 },
+  link: { fontSize: 15, fontWeight: '600', color: colors.primaryDark },
+  error: {
+    padding: 14,
+    backgroundColor: '#FFF0ED',
+    borderRadius: 12,
     flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  errorText: { flex: 1, fontSize: 14, lineHeight: 21, color: colors.error },
+  submit: {
+    backgroundColor: colors.accent,
+    minHeight: 54,
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.gray[200],
-    paddingHorizontal: spacing[4],
   },
-  closeButton: {
-    position: 'absolute',
-    left: spacing[4],
-    padding: spacing[2],
-  },
-  headerTitle: {
-    fontSize: typography.fontSize.lg,
-    fontWeight: '600',
-    color: colors.gray[800],
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  formContainer: {
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[6],
-    paddingBottom: spacing[12],
-  },
-  countrySelector: {
+  submitText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
+  pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.6 },
+  register: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.gray[300],
-    borderRadius: borderRadius.lg,
-    padding: spacing[4],
-    marginBottom: spacing[4],
-  },
-  countryValue: {
-    fontSize: typography.fontSize.base,
-    fontWeight: '500',
-    color: colors.gray[800],
-    marginTop: spacing[1],
-  },
-  phoneInputContainer: {
-    marginBottom: spacing[4],
-  },
-  inputLabel: {
-    fontSize: typography.fontSize.sm,
-    color: colors.gray[600],
-    marginBottom: spacing[1],
-  },
-  phoneInput: {
-    borderWidth: 1,
-    borderColor: colors.gray[300],
-    borderRadius: borderRadius.lg,
-    height: 56,
-    justifyContent: 'center',
-  },
-  phoneInputInner: {
-    paddingHorizontal: spacing[4],
-  },
-  phoneInputText: {
-    fontSize: typography.fontSize.base,
-    color: colors.gray[400],
-  },
-  disclaimer: {
-    marginBottom: spacing[6],
-  },
-  disclaimerText: {
-    fontSize: typography.fontSize.sm,
-    color: colors.gray[600],
-    lineHeight: typography.lineHeight.relaxed * typography.fontSize.sm,
-  },
-  buttonContainer: {
-    marginBottom: spacing[6],
-  },
-  continueButton: {
-    backgroundColor: colors.primary,
-    borderRadius: borderRadius.lg,
-  },
-  buttonContent: {
-    height: 48,
-  },
-  buttonLabel: {
-    fontSize: typography.fontSize.base,
-    fontWeight: '600',
-  },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing[6],
-  },
-  divider: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.gray[200],
-  },
-  dividerText: {
-    paddingHorizontal: spacing[4],
-    fontSize: typography.fontSize.sm,
-    color: colors.gray[500],
-  },
-  socialButtonsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  socialButton: {
-    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.gray[300],
-    borderRadius: borderRadius.lg,
-    marginBottom: spacing[4],
-    height: 48,
+    columnGap: 8,
+    marginTop: 20,
   },
-  socialIcon: {
-    width: 20,
-    height: 20,
-    marginRight: spacing[3],
-  },
-  socialButtonText: {
-    fontSize: typography.fontSize.base,
-    fontWeight: '500',
-    color: colors.gray[800],
-    marginLeft: spacing[3],
-  },
-  appleButton: {
-    backgroundColor: colors.apple,
-  },
-  appleButtonText: {
-    color: colors.white,
-  },
-  facebookButton: {
-    backgroundColor: colors.facebook,
-  },
-  facebookButtonText: {
-    color: colors.white,
-  },
-  googleButton: {
-    backgroundColor: colors.google,
-  },
+  registerButton: { minHeight: 44, justifyContent: 'center' },
 });
-
-export default LoginScreen; 

@@ -1,5 +1,15 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
-import { AuthStackParamList } from '../navigation/AuthNavigator';
+import type { AuthStackParamList } from '../navigation/AuthNavigator';
+
+export type HostTabParamList = {
+  HostToday: undefined;
+  HostAvailability: undefined;
+  HostProperties: undefined;
+  HostInbox: undefined;
+  HostMenu: undefined;
+};
+export type HostBookingFilter = 'all' | 'requests' | 'upcoming' | 'current' | 'history' | 'arrivals' | 'departures';
+export type HostListingSection = 'information' | 'location' | 'photos' | 'pricing' | 'rules';
 
 // Type pour les propriétés de navigation
 export type RootStackParamList = {
@@ -15,20 +25,21 @@ export type RootStackParamList = {
   MapScreen: undefined;
   Map: undefined;
   Saved: undefined;
-  
+
   // Messaging screens
   MessagesList: undefined;
   Conversation: { conversationId: string };
-  NewMessage: { 
-    propertyId: string; 
-    propertyTitle: string; 
-    ownerId: string; 
-    ownerName: string; 
+  NewMessage: {
+    propertyId: string;
+    propertyTitle: string;
+    ownerId: string;
+    ownerName: string;
     ownerAvatar: string;
   };
-  
+
   // Reviews screens
-  LeaveReview: { 
+  LeaveReview: {
+    bookingId?: string;
     propertyId: string;
     propertyTitle: string;
     ownerId: string;
@@ -38,14 +49,50 @@ export type RootStackParamList = {
   // Local guides screens
   LocalGuide: undefined;
   GuideDetail: { guideId: string };
-  
+
   // Host screens
-  HostDashboard: undefined;
-  CreateListing: undefined;
+  HostDashboard: NavigatorScreenParams<HostTabParamList> | undefined;
+  HostListing: { propertyId: string; saveResult?: 'draft' | 'publish' };
+  HostBookings: { filter?: HostBookingFilter } | undefined;
+  HostBookingDetail: { bookingId: string };
+  HostConversation: { conversationId: string };
+  HostResources: undefined;
+  HostReferral: undefined;
+  HostCoHost: undefined;
+  HostOnboarding: undefined;
+  CreateListing: { propertyId?: string; section?: HostListingSection } | undefined;
+  BookingRequest: { propertyId: string };
+  Bookings: undefined;
+  Notifications: undefined;
+  RecentlyViewed: undefined;
+  Support: undefined;
+  Legal: { mode: 'host' | 'guest' } | undefined;
+  About: undefined;
+  HostCalendar: { propertyId: string };
+
+  // Question screens
+  QuestionDetail: { questionId: string };
+  RecommendedQuestions: undefined;
+
+  // Other missing routes
+  AlertPreferences: undefined;
+  HostAccount: undefined;
+  GuestAccount: undefined;
+  Favorites: undefined;
 };
 
 // Type pour les propriétés immobilières
 export interface Property {
+  status?: 'DRAFT' | 'PENDING_REVIEW' | 'ACTIVE' | 'PAUSED' | 'SUSPENDED' | 'ARCHIVED';
+  deposit?: number;
+  minDurationMonths?: number;
+  noticePeriodDays?: number;
+  accommodationType?: string;
+  maxGuests?: number;
+  smokingAllowed?: boolean;
+  petsAllowed?: boolean;
+  visitorsAllowed?: boolean;
+  noiseAfter22?: boolean;
   id: string;
   title: string;
   description?: string;
@@ -59,6 +106,9 @@ export interface Property {
     district?: string;
     city: string;
     address?: string;
+    country?: string;
+    latitude?: number;
+    longitude?: number;
     coordinates?: {
       latitude: number;
       longitude: number;
@@ -75,10 +125,21 @@ export interface Property {
     phone?: string;
     email?: string;
   };
+  contactInfo?: {
+    name: string;
+    phone: string;
+    email: string;
+  };
+  contactPhone?: string;
+  contactEmail?: string;
   available: boolean;
   createdAt: Date;
   updatedAt: Date;
   type: string;
+  propertyType?: string;
+  verified?: boolean;
+  dateAdded?: string;
+  reviewCount?: number;
 }
 
 // Type pour le filtre de recherche
@@ -89,7 +150,12 @@ export interface SearchFilters {
   bathrooms?: number;
   amenities?: string[];
   type?: string[];
+  propertyType?: string[];
   district?: string[];
+  minSize?: number;
+  maxSize?: number;
+  nearbyPointOfInterest?: string;
+  sortBy?: string;
 }
 
 // Type pour l'état d'authentification
@@ -108,9 +174,11 @@ export interface User {
   phoneNumber?: string;
   avatar?: string;
   savedProperties?: string[];
+  favorites?: string[];
   preferredCurrency?: string;
   preferredLanguage?: string;
   notifications?: boolean;
+  name?: string;
 }
 
 export enum PropertyType {
@@ -185,4 +253,31 @@ export interface Guide {
   content: string;
   isNew?: boolean;
   createdAt: Date;
-} 
+}
+
+export interface Message {
+  id: string;
+  text: string;
+  createdAt: Date;
+  user: { id: string; name: string; avatar?: string };
+  sent: boolean;
+  received: boolean;
+  read: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  propertyId: string;
+  propertyTitle: string;
+  otherUser: { id: string; name: string; avatar?: string; isOwner?: boolean };
+  messages: Message[];
+  unreadCount: number;
+  lastMessageAt: Date;
+}
+
+export interface GuideQuestion {
+  id: string;
+  title: string;
+  content: string;
+  categoryId?: string;
+}

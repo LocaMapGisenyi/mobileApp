@@ -1,48 +1,44 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   StyleSheet,
-  View,
-  KeyboardAvoidingView,
-  Platform,
+  TextInput,
   TouchableOpacity,
-  ScrollView,
-  Image,
+  View,
+  Text,
 } from 'react-native';
-import { Text, Button, Snackbar } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
+import { MaterialIcons } from '@expo/vector-icons';
+
 import { AuthStackParamList } from '../navigation/AuthNavigator';
 import TextInputField from '../components/TextInputField';
-import { useUserActions } from '../store/user';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+import AuthLayout from '../components/AuthLayout';
+import { useUserStore } from '../store/user';
+import { colors } from '../theme';
 
-type RegisterScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
+type RegisterNav = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Field stagger delays — each row enters 50ms after the previous
 
 const RegisterScreen = () => {
-  const navigation = useNavigation<RegisterScreenNavigationProp>();
-  const { login } = useUserActions();
+  const navigation = useNavigation<RegisterNav>();
   const { t } = useTranslation();
+  const register = useUserStore(s => s.actions.register);
 
-  // Form state
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
-  
-  // UI state
-  const [errors, setErrors] = useState({
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
-  const [loading, setLoading] = useState(false);
-  const [snackbarVisible, setSnackbarVisible] = useState(false);
-  const [snackbarMessage, setSnackbarMessage] = useState('');
+  const registering = useRef(false);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const [touched, setTouched] = useState({
     fullName: false,
     email: false,
@@ -50,267 +46,226 @@ const RegisterScreen = () => {
     confirmPassword: false,
   });
 
-  // Validation
-  const validateForm = () => {
-    let isValid = true;
-    const newErrors = {
-      fullName: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-    };
-    
-    // Name validation
-    if (!formData.fullName.trim()) {
-      newErrors.fullName = t('errors.requiredField');
-      isValid = false;
-    }
-    
-    // Email validation
-    if (!formData.email.trim()) {
-      newErrors.email = t('errors.requiredField');
-      isValid = false;
-    } else {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(formData.email)) {
-        newErrors.email = t('errors.invalidEmail');
-        isValid = false;
-      }
-    }
-    
-    // Password validation
-    if (!formData.password) {
-      newErrors.password = t('errors.requiredField');
-      isValid = false;
-    } else if (formData.password.length < 6) {
-      newErrors.password = t('errors.weakPassword');
-      isValid = false;
-    }
-    
-    // Confirm password validation
-    if (!formData.confirmPassword) {
-      newErrors.confirmPassword = t('errors.requiredField');
-      isValid = false;
-    } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = t('errors.passwordMismatch');
-      isValid = false;
-    }
-    
-    setErrors(newErrors);
-    return isValid;
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [showSuccess, setShowSuccess] = useState(false);
+
+  const touch = (field: keyof typeof touched) => setTouched(prev => ({ ...prev, [field]: true }));
+
+  const fieldError = {
+    fullName: touched.fullName && !fullName.trim() ? t('errors.requiredField') : '',
+    email: touched.email
+      ? !email.trim()
+        ? t('errors.requiredField')
+        : !EMAIL_RE.test(email)
+          ? t('errors.invalidEmail')
+          : ''
+      : '',
+    password: touched.password
+      ? !password
+        ? t('errors.requiredField')
+        : password.length < 6
+          ? t('errors.weakPassword')
+          : ''
+      : '',
+    confirmPassword: touched.confirmPassword
+      ? !confirmPassword
+        ? t('errors.requiredField')
+        : confirmPassword !== password
+          ? t('errors.passwordMismatch')
+          : ''
+      : '',
   };
 
-  const handleInputChange = (field: keyof typeof formData, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    setTouched((prev) => ({ ...prev, [field]: true }));
+  const validate = (): boolean => {
+    setTouched({ fullName: true, email: true, password: true, confirmPassword: true });
+    return (
+      !!fullName.trim() &&
+      EMAIL_RE.test(email) &&
+      password.length >= 6 &&
+      password === confirmPassword
+    );
   };
 
-  // Form submission
-  const handleRegister = () => {
-    if (!validateForm()) return;
-    
+  const handleRegister = async () => {
+    if (registering.current) return;
+    if (!validate()) return;
+    registering.current = true;
     setLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      login({
-        fullName: formData.fullName,
-        email: formData.email,
-        authProvider: 'manual',
-      });
-      
+    setApiError('');
+    try {
+      await register({ fullName: fullName.trim(), email: email.trim(), password });
+      setShowSuccess(true);
+      // Supabase can require email verification; the navigator follows actual session state.
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : t('errors.generic'));
+    } finally {
+      registering.current = false;
       setLoading(false);
-      setSnackbarMessage(t('auth.accountCreated'));
-      setSnackbarVisible(true);
-      
-      // Redirect to preferences after registration
-      setTimeout(() => {
-        navigation.navigate('PreferenceCarousel');
-      }, 1000);
-    }, 1500);
+    }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+    <AuthLayout
+      compact
+      title={t('pro.registerTitle')}
+      subtitle={t('pro.registerSubtitle')}
+      onBack={() => navigation.goBack()}
     >
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#333" />
-        </TouchableOpacity>
-        
-        <Animated.View entering={FadeInDown.duration(800)}>
-          <Text style={styles.title}>{t('auth.createAccount')}</Text>
-          <Text style={styles.subtitle}>
-            {t('auth.joinUsText')}
+      <TextInputField
+        label={t('auth.fullName')}
+        value={fullName}
+        onChangeText={v => {
+          setFullName(v);
+          touch('fullName');
+        }}
+        onBlur={() => touch('fullName')}
+        error={fieldError.fullName}
+        touched={touched.fullName}
+        icon="account-outline"
+        autoCapitalize="words"
+        autoComplete="name"
+        placeholder={t('auth.fullNamePlaceholder')}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => emailRef.current?.focus()}
+        editable={!loading}
+      />
+      <TextInputField
+        ref={emailRef}
+        label={t('auth.email')}
+        value={email}
+        onChangeText={v => {
+          setEmail(v);
+          touch('email');
+        }}
+        onBlur={() => touch('email')}
+        error={fieldError.email}
+        touched={touched.email}
+        icon="email-outline"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        placeholder={t('auth.emailPlaceholder')}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        editable={!loading}
+      />
+      <TextInputField
+        ref={passwordRef}
+        label={t('auth.password')}
+        value={password}
+        onChangeText={v => {
+          setPassword(v);
+          touch('password');
+        }}
+        onBlur={() => touch('password')}
+        error={fieldError.password}
+        touched={touched.password}
+        icon="lock-outline"
+        secureTextEntry
+        placeholder={t('auth.passwordPlaceholder')}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => confirmRef.current?.focus()}
+        editable={!loading}
+      />
+      <TextInputField
+        ref={confirmRef}
+        label={t('auth.confirmPassword')}
+        value={confirmPassword}
+        onChangeText={v => {
+          setConfirmPassword(v);
+          touch('confirmPassword');
+        }}
+        onBlur={() => touch('confirmPassword')}
+        error={fieldError.confirmPassword}
+        touched={touched.confirmPassword}
+        icon="lock-check-outline"
+        secureTextEntry
+        placeholder={t('auth.confirmPasswordPlaceholder')}
+        returnKeyType="done"
+        onSubmitEditing={() => void handleRegister()}
+        editable={!loading}
+      />
+      {!!apiError && (
+        <View style={styles.notice}>
+          <MaterialIcons name="error-outline" size={18} color={colors.error} />
+          <Text accessibilityRole="alert" style={styles.error}>
+            {apiError}
           </Text>
-          <Image 
-            source={require('../assets/images/registration-image.svg')} 
-            style={styles.registrationImage}
-            resizeMode="contain"
-          />
-        </Animated.View>
-
-        <Animated.View 
-          style={styles.formContainer}
-          entering={FadeInDown.duration(800).delay(200)}
-        >
-          <TextInputField
-            label={t('auth.fullName')}
-            value={formData.fullName}
-            onChangeText={(text) => handleInputChange('fullName', text)}
-            error={errors.fullName}
-            touched={touched.fullName}
-            icon="account-outline"
-            autoCapitalize="words"
-            returnKeyType="next"
-            placeholder={t('auth.fullNamePlaceholder')}
-          />
-          
-          <TextInputField
-            label={t('auth.email')}
-            value={formData.email}
-            onChangeText={(text) => handleInputChange('email', text)}
-            error={errors.email}
-            touched={touched.email}
-            icon="email-outline"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            returnKeyType="next"
-            placeholder={t('auth.emailPlaceholder')}
-          />
-          
-          <TextInputField
-            label={t('auth.password')}
-            value={formData.password}
-            onChangeText={(text) => handleInputChange('password', text)}
-            error={errors.password}
-            touched={touched.password}
-            icon="lock-outline"
-            secureTextEntry
-            returnKeyType="next"
-            placeholder={t('auth.passwordPlaceholder')}
-          />
-          
-          <TextInputField
-            label={t('auth.confirmPassword')}
-            value={formData.confirmPassword}
-            onChangeText={(text) => handleInputChange('confirmPassword', text)}
-            error={errors.confirmPassword}
-            touched={touched.confirmPassword}
-            icon="lock-check-outline"
-            secureTextEntry
-            returnKeyType="done"
-            placeholder={t('auth.confirmPasswordPlaceholder')}
-          />
-          
-          <Animated.View entering={FadeInDown.duration(800).delay(400)}>
-            <Button
-              mode="contained"
-              onPress={handleRegister}
-              style={styles.registerButton}
-              contentStyle={styles.buttonContent}
-              loading={loading}
-              disabled={loading}
-            >
-              {t('auth.register')}
-            </Button>
-          </Animated.View>
-          
-          <Animated.View 
-            style={styles.loginContainer}
-            entering={FadeInDown.duration(800).delay(500)}
-          >
-            <Text style={styles.loginText}>{t('auth.alreadyHaveAccount')}</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-              <Text style={styles.loginLink}>{t('auth.login')}</Text>
-            </TouchableOpacity>
-          </Animated.View>
-        </Animated.View>
-      </ScrollView>
-      
-      <Snackbar
-        visible={snackbarVisible}
-        onDismiss={() => setSnackbarVisible(false)}
-        duration={3000}
-        style={styles.snackbar}
+        </View>
+      )}
+      {showSuccess && (
+        <View style={[styles.notice, styles.success]}>
+          <MaterialIcons name="check-circle-outline" size={20} color={colors.primary} />
+          <Text accessibilityRole="alert" style={styles.successText}>
+            {t(
+              useUserStore.getState().user.isLoggedIn ? 'auth.accountCreated' : 'pro.confirmEmail',
+            )}
+          </Text>
+        </View>
+      )}
+      <TouchableOpacity
+        style={[styles.submit, loading && styles.disabled]}
+        onPress={() => void handleRegister()}
+        disabled={loading}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: loading, busy: loading }}
+        activeOpacity={0.82}
       >
-        {snackbarMessage}
-      </Snackbar>
-    </KeyboardAvoidingView>
+        {loading ? (
+          <ActivityIndicator color={colors.onAccent} />
+        ) : (
+          <Text style={styles.submitText}>{t('auth.register')}</Text>
+        )}
+      </TouchableOpacity>
+      <View style={styles.loginRow}>
+        <Text style={styles.loginText}>{t('auth.alreadyHaveAccount')}</Text>
+        <TouchableOpacity
+          style={styles.loginLink}
+          onPress={() => navigation.navigate('Login')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.linkText}>{t('auth.login')}</Text>
+        </TouchableOpacity>
+      </View>
+    </AuthLayout>
   );
 };
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  scrollContent: {
-    flexGrow: 1,
-    padding: 24,
-  },
-  backButton: {
+  notice: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    borderRadius: 10,
+    backgroundColor: '#FFF0ED',
     marginBottom: 16,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  },
+  error: { flex: 1, color: colors.error, fontSize: 14, lineHeight: 21 },
+  success: { backgroundColor: colors.primaryLight },
+  successText: { flex: 1, color: colors.primaryDark, fontSize: 14, lineHeight: 21 },
+  submit: {
+    marginTop: 8,
+    minHeight: 54,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.accent,
+    borderRadius: 10,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#212121',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#757575',
-    marginBottom: 32,
-  },
-  formContainer: {
-    marginBottom: 24,
-  },
-  registerButton: {
-    borderRadius: 8,
-    marginTop: 24,
-    marginBottom: 24,
-    backgroundColor: '#006064',
-  },
-  buttonContent: {
-    height: 52,
-  },
-  loginContainer: {
+  submitText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
+  disabled: { opacity: 0.6 },
+  loginRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 20,
   },
-  loginText: {
-    color: '#757575',
-    marginRight: 4,
-  },
-  loginLink: {
-    color: '#006064',
-    fontWeight: 'bold',
-  },
-  snackbar: {
-    backgroundColor: '#323232',
-  },
-  registrationImage: {
-    width: '100%',
-    height: 120,
-    alignSelf: 'center',
-    marginVertical: 16,
-  },
+  loginText: { color: colors.inkSubtle, fontSize: 14 },
+  loginLink: { minHeight: 44, justifyContent: 'center' },
+  linkText: { color: colors.primaryDark, fontSize: 14, fontWeight: '600' },
 });
-
-export default RegisterScreen; 
+export default RegisterScreen;
