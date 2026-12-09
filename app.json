@@ -16,7 +16,14 @@
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "LocaMap",
+      "shortName": "LocaMap",
+      "lang": "fr",
+      "themeColor": "#467434",
+      "backgroundColor": "#ffffff",
+      "display": "standalone",
+      "orientation": "portrait"
     },
     "plugins": [
       "expo-font",
