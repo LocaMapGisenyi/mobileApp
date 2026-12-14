@@ -232,7 +232,7 @@ const TicketDetail = ({
                     <Text style={tdm.ticketDate}>Ouvert le {formatDate(ticket.createdAt)}</Text>
                     <Text style={tdm.ticketDesc}>{ticket.description}</Text>
                   </View>
-                ) : null
+                ) : undefined
               }
               renderItem={({ item }) => (
                 <View style={[tdm.bubble, item.isSupport ? tdm.bubbleSupport : tdm.bubbleHost]}>

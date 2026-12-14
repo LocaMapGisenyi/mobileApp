@@ -132,7 +132,7 @@ export default function HostConversationScreen({ route, navigation }: NativeStac
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={s.messages}
           onContentSizeChange={() => { if (state.messages.length < 31) listRef.current?.scrollToEnd({ animated: false }); }}
           ListHeaderComponent={state.nextCursor ? <HostButton label={t('hostMessages.loadPrevious')} variant="quiet"
-            busy={state.loadingMore} onPress={() => void sessionRef.current?.loadMore()} /> : null}
+            busy={state.loadingMore} onPress={() => void sessionRef.current?.loadMore()} /> : undefined}
           renderItem={({ item }) => {
             const own = item.senderId === userId;
             return <View style={[s.bubble, own ? s.ownBubble : s.guestBubble]}>
@@ -165,7 +165,7 @@ export default function HostConversationScreen({ route, navigation }: NativeStac
           </TouchableOpacity>
         </View>}
     </KeyboardAvoidingView>
-    <Modal visible={reportVisible} transparent animationType="fade" onRequestClose={() => !busyAction && setReportVisible(false)}>
+    <Modal visible={reportVisible} transparent animationType="fade" onRequestClose={() => { if (!busyAction) setReportVisible(false); }}>
       <View style={s.overlay}><View style={s.dialog}>
         <Text accessibilityRole="header" style={s.dialogTitle}>{t('hostMessages.report')}</Text>
         {state.error !== null && <HostNotice message={state.error || t('hostFlow.messages.actionError')} />}

@@ -29,7 +29,7 @@ export default function HostBookingsScreen({ navigation, route }: NativeStackScr
         </ScrollView>
         {error && <HostNotice message={t('hostFlow.bookings.loadError')} onRetry={() => void refresh()} />}
       </>}
-      ListEmptyComponent={loading ? <ContentSkeleton /> : error ? null : <HostEmpty icon="event-note" title={t('hostFlow.bookings.empty')} description={t('hostFlow.bookings.emptyHint')} />}
+      ListEmptyComponent={loading ? <ContentSkeleton /> : error ? undefined : <HostEmpty icon="event-note" title={t('hostFlow.bookings.empty')} description={t('hostFlow.bookings.emptyHint')} />}
       renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => navigation.navigate('HostBookingDetail', { bookingId: item.id })} style={s.booking}>
         <HostStatus label={t(`hostFlow.bookings.${item.status}`)} tone={item.status === 'approved' ? 'success' : item.status === 'pending' ? 'warning' : 'neutral'} />
         <Text style={s.title}>{item.property?.title || t('hostFlow.bookings.property')}</Text>
@@ -37,7 +37,7 @@ export default function HostBookingsScreen({ navigation, route }: NativeStackScr
         <View style={s.bottom}><Text style={hostStyles.body}>{new Intl.NumberFormat(i18n.language, { style: 'currency', currency: item.currency, maximumFractionDigits: 0 }).format(item.total_price)}</Text>
           <Text style={hostStyles.muted}>{t('hostFlow.bookings.people', { count: item.guest_count })}</Text></View>
       </Pressable>}
-      ListFooterComponent={hasMore && rows.length ? <HostButton variant="secondary" disabled={loading} busy={loadingMore} label={t('hostFlow.bookings.loadMore')} onPress={() => void loadMore()} /> : null} />
+      ListFooterComponent={hasMore && rows.length ? <HostButton variant="secondary" disabled={loading} busy={loadingMore} label={t('hostFlow.bookings.loadMore')} onPress={() => void loadMore()} /> : undefined} />
   </HostPage>;
 }
 const s = StyleSheet.create({

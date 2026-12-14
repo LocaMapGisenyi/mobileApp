@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const require=createRequire(import.meta.url);
 const expoRequire=createRequire(require.resolve('expo/package.json'));
-const metroRequire=createRequire(expoRequire.resolve('@expo/metro-config/package.json'));
+const metroRequire=createRequire(expoRequire.resolve('@expo/metro/package.json'));
 it('the active Expo Metro extracts dimensions from an image file without a compatibility patch',async()=>{
   const root=mkdtempSync(join(tmpdir(),'locamap-image-'));
   try {

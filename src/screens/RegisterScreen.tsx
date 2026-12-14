@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import type { TextInputInstance } from 'react-native';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -15,6 +16,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { AuthStackParamList } from '../navigation/AuthNavigator';
 import TextInputField from '../components/TextInputField';
 import AuthLayout from '../components/AuthLayout';
+import EmailStatusScreen from './EmailStatusScreen';
 import { useUserStore } from '../store/user';
 import { colors } from '../theme';
 
@@ -30,9 +32,9 @@ const RegisterScreen = () => {
   const register = useUserStore(s => s.actions.register);
 
   const registering = useRef(false);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -104,6 +106,17 @@ const RegisterScreen = () => {
       setLoading(false);
     }
   };
+
+  if (showSuccess) {
+    return (
+      <EmailStatusScreen
+        status="sent"
+        email={email.trim()}
+        onContinue={() => navigation.navigate('Login')}
+        onEditEmail={() => setShowSuccess(false)}
+      />
+    );
+  }
 
   return (
     <AuthLayout
@@ -197,16 +210,6 @@ const RegisterScreen = () => {
           </Text>
         </View>
       )}
-      {showSuccess && (
-        <View style={[styles.notice, styles.success]}>
-          <MaterialIcons name="check-circle-outline" size={20} color={colors.primary} />
-          <Text accessibilityRole="alert" style={styles.successText}>
-            {t(
-              useUserStore.getState().user.isLoggedIn ? 'auth.accountCreated' : 'pro.confirmEmail',
-            )}
-          </Text>
-        </View>
-      )}
       <TouchableOpacity
         style={[styles.submit, loading && styles.disabled]}
         onPress={() => void handleRegister()}
@@ -244,8 +247,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   error: { flex: 1, color: colors.error, fontSize: 14, lineHeight: 21 },
-  success: { backgroundColor: colors.primaryLight },
-  successText: { flex: 1, color: colors.primaryDark, fontSize: 14, lineHeight: 21 },
   submit: {
     marginTop: 8,
     minHeight: 54,

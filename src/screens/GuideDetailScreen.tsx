@@ -186,7 +186,7 @@ const GuideDetailScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="light-content" />
 
       {/* Sticky Header for Title */}
       <Animated.View style={[styles.stickyHeader, stickyHeaderAnimatedStyle]}>

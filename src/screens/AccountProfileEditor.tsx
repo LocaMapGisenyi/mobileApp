@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -33,10 +34,10 @@ export default function AccountProfileEditor({ visible, onClose, onSaved, sectio
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const keyboard = useFormKeyboardScroll(visible ? attempt + 1 : 0);
-  const nameRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
-  const bioRef = useRef<TextInput>(null);
-  const languagesRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const phoneRef = useRef<TextInputInstance>(null);
+  const bioRef = useRef<TextInputInstance>(null);
+  const languagesRef = useRef<TextInputInstance>(null);
   const ready = visible && !!userId && loadedId === userId;
   const locked = busy || picking;
   const shows = (value: ProfileSection) => section === 'all' || section === value;
@@ -98,7 +99,7 @@ export default function AccountProfileEditor({ visible, onClose, onSaved, sectio
     } finally { if (current(version)) { saving.current = false; setBusy(false); } }
   };
   const change = (key: keyof ProfileFields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
-  const fieldKeyboard = (ref: React.RefObject<TextInput | null>) => ({ onFocus: () => keyboard.onFocus(ref.current), onBlur: () => keyboard.onBlur(ref.current) });
+  const fieldKeyboard = (ref: React.RefObject<TextInputInstance | null>) => ({ onFocus: () => keyboard.onFocus(ref.current), onBlur: () => keyboard.onBlur(ref.current) });
   const dirty = avatarEdited || Object.keys(fields).some(key => fields[key as keyof ProfileFields] !== original.current[key as keyof ProfileFields]);
   const saveDisabled = !ready || locked || !dirty || (shows('personal') && !fields.name.trim());
   const photoUri = photo?.uri || avatar;

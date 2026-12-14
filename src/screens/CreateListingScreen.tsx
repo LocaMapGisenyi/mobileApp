@@ -1,5 +1,6 @@
 import ContentSkeleton from '../components/ContentSkeleton';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { TextInputInstance } from 'react-native';
 import {
   Image,
   Keyboard,
@@ -121,7 +122,7 @@ function Field({
   placeholder?: string;
   visibility: Visibility;
 }) {
-  const ref = useRef<TextInput>(null);
+  const ref = useRef<TextInputInstance>(null);
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>

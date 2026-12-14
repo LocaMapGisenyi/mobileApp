@@ -90,7 +90,7 @@ const LeaveReviewScreen = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
 
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: colors.outlineVariant }]}>

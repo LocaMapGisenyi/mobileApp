@@ -113,7 +113,7 @@ const FavoritesScreen: React.FC = () => {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       {error && <Text accessibilityRole="alert">{error}</Text>}
-      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+      <StatusBar barStyle="dark-content" />
 
       <FlatList
         key={columns}
@@ -130,9 +130,9 @@ const FavoritesScreen: React.FC = () => {
           isLoading || refreshing ? (
             !refreshing ? (
               <ContentSkeleton variant="cards" columns={columns} count={columns * 2} style={{ paddingHorizontal: 8 }} />
-            ) : null
+            ) : undefined
           ) : (
-            renderEmptyState
+            renderEmptyState()
           )
         }
         initialNumToRender={5}

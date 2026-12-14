@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Keyboard, ScrollView, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, TextInput, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { focusedFieldOffset } from '../utils/formVisibility';
 
 export function useFormKeyboardScroll(step: number) {
-  const scrollRef = useRef<ScrollView>(null);
-  const viewportRef = useRef<View>(null);
-  const focused = useRef<TextInput | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const viewportRef = useRef<ViewInstance>(null);
+  const focused = useRef<TextInputInstance | null>(null);
   const offset = useRef(0);
   const frame = useRef<number | null>(null);
 
@@ -48,8 +48,8 @@ export function useFormKeyboardScroll(step: number) {
     scrollRef,
     viewportRef,
     reveal,
-    onFocus: (input: TextInput | null) => { focused.current = input; reveal(); },
-    onBlur: (input: TextInput | null) => { if (focused.current === input) focused.current = null; },
+    onFocus: (input: TextInputInstance | null) => { focused.current = input; reveal(); },
+    onBlur: (input: TextInputInstance | null) => { if (focused.current === input) focused.current = null; },
     onScroll: (y: number) => { offset.current = y; },
   };
 }
