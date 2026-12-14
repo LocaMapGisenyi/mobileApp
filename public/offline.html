@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#467434" />
+    <title>LocaMap hors ligne</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f7f8f5; color: #1e251b; }
+      body { display: grid; min-height: 100vh; margin: 0; place-items: center; text-align: center; }
+      main { max-width: 26rem; padding: 2rem; }
+      .mark { display: grid; width: 4rem; height: 4rem; margin: 0 auto 1rem; place-items: center; border-radius: 1.25rem; background: #467434; color: white; font-size: 2rem; font-weight: 700; }
+      h1 { margin: 0 0 .75rem; }
+      p { color: #53604d; line-height: 1.6; }
+      button { margin-top: 1rem; padding: .8rem 1.2rem; border: 0; border-radius: .75rem; background: #467434; color: white; font: inherit; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">L</div>
+      <h1>Connexion indisponible</h1>
+      <p>LocaMap est hors ligne. Vérifiez votre connexion internet, puis réessayez. Vos données de compte ne sont pas enregistrées hors ligne.</p>
+      <button type="button" onclick="location.reload()">Réessayer</button>
+    </main>
+  </body>
+</html>

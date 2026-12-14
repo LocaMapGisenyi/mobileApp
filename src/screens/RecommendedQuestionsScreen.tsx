@@ -4,9 +4,9 @@ import {
   View, 
   FlatList, 
   TouchableOpacity,
-  SafeAreaView,
   StatusBar
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, useTheme, Divider } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -50,7 +50,7 @@ const RecommendedQuestionsScreen = () => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
       
       <View style={[styles.header, { borderBottomColor: colors.outlineVariant }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>

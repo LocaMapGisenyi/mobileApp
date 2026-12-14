@@ -7,6 +7,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+public/maplibre/
 
 # Native
 .kotlin/
@@ -30,7 +31,15 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+!.env.example
+coverage/
+supabase/.temp/
+credentials.json
+backups/
+.superpowers/
 
 # typescript
 *.tsbuildinfo
+output/rapport/

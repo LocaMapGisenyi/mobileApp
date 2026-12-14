@@ -1,20 +1,12 @@
+import { SkeletonScreen } from '../components/ContentSkeleton';
 import React, { useEffect, useRef, useState } from 'react';
-import { 
-  View, 
-  StyleSheet, 
-  ScrollView, 
-  Dimensions, 
-  TouchableOpacity, 
-  StatusBar,
-  Platform,
-  Share,
-  Linking
-} from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
+import { View, StyleSheet, ScrollView, Dimensions, TouchableOpacity, StatusBar, Platform, Share, Linking } from 'react-native';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { useAppStore } from '../store/useAppStore';
-import { Text, Button, Chip, IconButton, Divider, ActivityIndicator, Snackbar } from 'react-native-paper';
+import { Text, Button, Chip, IconButton, Divider, Snackbar } from 'react-native-paper';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import ImageCarousel from '../components/ImageCarousel';
 import Animated, { FadeIn, FadeInDown, FadeInUp, SlideInRight } from 'react-native-reanimated';
@@ -32,7 +24,7 @@ const PropertyDetailsScreen = () => {
   const navigation = useNavigation<PropertyDetailsScreenNavigationProp>();
   const { propertyId } = route.params;
   const { properties, selectedProperty, selectProperty, user, addToFavorites, removeFromFavorites } = useAppStore();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   
   const [visibleSnackbar, setVisibleSnackbar] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
@@ -49,10 +41,7 @@ const PropertyDetailsScreen = () => {
 
   if (!selectedProperty) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>{t('property.loading')}</Text>
-      </View>
+      <SkeletonScreen variant="detail" />
     );
   }
 
@@ -76,7 +65,7 @@ const PropertyDetailsScreen = () => {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `${t('property.checkOut')} ${selectedProperty.title} - ${selectedProperty.location.city}`,
+        message: `${t('property.checkOut')} ${selectedProperty.title} - ${selectedProperty.location?.city}`,
         url: 'https://locamap.app/property/' + propertyId,
       });
     } catch (error) {
@@ -163,8 +152,8 @@ const PropertyDetailsScreen = () => {
           <View style={styles.locationContainer}>
             <Ionicons name="location-outline" size={18} color={colors.gray[500]} />
             <Text style={styles.locationText}>
-              {selectedProperty.location.district && `${selectedProperty.location.district}, `}
-              {selectedProperty.location.city}
+              {selectedProperty.location?.district && `${selectedProperty.location?.district}, `}
+              {selectedProperty.location?.city}
             </Text>
           </View>
           
@@ -627,4 +616,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default PropertyDetailsScreen; 
+export default PropertyDetailsScreen;

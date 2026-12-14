@@ -1,256 +1,123 @@
-import React from 'react';
-import {
-  View,
-  StyleSheet,
-  SafeAreaView,
-  TouchableOpacity,
-  StatusBar,
-  FlatList,
-  Image,
-} from 'react-native';
-import {
-  Text,
-  useTheme,
-  Divider,
-  Avatar,
-  Searchbar,
-  Surface,
-} from 'react-native-paper';
+import ContentSkeleton from '../components/ContentSkeleton';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
+import { View, StyleSheet, FlatList, TouchableOpacity, TextInput, Text } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { colors } from '../theme';
 import { RootStackParamList } from '../types';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import { useUserStore } from '../store/user';
+import { supabase } from '../lib/supabase';
+import { HostPage, HostHeader, HostNotice, HostEmpty } from '../components/host/HostUI';
+import { messageService, HostConversation, ConvFilter } from '../services/api/message.service';
 
-type HostScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
-
-// Données simulées pour les messages
-const mockMessages = [
-  {
-    id: '1',
-    sender: 'Jean Dupont',
-    avatar: 'https://via.placeholder.com/50',
-    property: 'Appartement centre-ville',
-    lastMessage: 'Bonjour, est-ce que l\'appartement est toujours disponible pour la semaine du 15 juillet?',
-    timestamp: '10:30',
-    unread: true,
-  },
-  {
-    id: '2',
-    sender: 'Marie Lambert',
-    avatar: 'https://via.placeholder.com/50',
-    property: 'Studio avec vue sur le lac',
-    lastMessage: 'Merci pour votre réponse. Je vais réserver prochainement.',
-    timestamp: 'Hier',
-    unread: false,
-  },
-  {
-    id: '3',
-    sender: 'Pierre Martin',
-    avatar: 'https://via.placeholder.com/50',
-    property: 'Villa de luxe',
-    lastMessage: 'Est-ce que la villa dispose d\'une connexion internet?',
-    timestamp: 'Lun.',
-    unread: false,
-  },
-  {
-    id: '4',
-    sender: 'Sophie Dubois',
-    avatar: 'https://via.placeholder.com/50',
-    property: 'Appartement centre-ville',
-    lastMessage: 'J\'ai effectué le paiement pour la réservation. Merci!',
-    timestamp: '15/05',
-    unread: true,
-  },
-];
-
-const MessageItem = ({ item, onPress }) => {
-  const theme = useTheme();
-  
-  return (
-    <TouchableOpacity onPress={onPress} style={styles.messageItem} activeOpacity={0.7}>
-      <View style={styles.avatarContainer}>
-        <Avatar.Image source={{ uri: item.avatar }} size={50} />
-        {item.unread && <View style={styles.unreadIndicator} />}
+export default function HostMessagesScreen() {
+  const { t, i18n } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const userId = useUserStore(state => state.authUser?.id ?? '');
+  const [filter, setFilter] = useState<ConvFilter>('all');
+  const [conversations, setConversations] = useState<HostConversation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const generation = useRef(0);
+  const focused = useRef(false);
+  const load = useCallback(async () => {
+    if (!focused.current) return;
+    const request = ++generation.current;
+    setRefreshing(true);
+    try {
+      const rows = userId ? await messageService.getHostConversations(filter) : [];
+      if (request !== generation.current) return;
+      setConversations(rows);
+      setError(null);
+    } catch (failure) {
+      if (request === generation.current) setError(failure instanceof Error ? failure.message : t('hostFlow.messages.loadError'));
+    } finally {
+      if (request === generation.current) { setLoading(false); setRefreshing(false); }
+    }
+  }, [filter, userId, t]);
+  useEffect(() => { setConversations([]); setLoading(true); setQuery(''); }, [userId]);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    void load();
+    return () => { focused.current = false; ++generation.current; };
+  }, [load]));
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const channel = supabase.channel(`host-inbox-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants', filter: `user_id=eq.${userId}` }, () => void load())
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') void load();
+        else if (active && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) setError(t('hostFlow.messages.connectionError'));
+      });
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [userId, load, t]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase(i18n.language);
+    return conversations.filter(row => !q || [row.guestName, row.listingTitle, row.lastMessageText ?? '']
+      .some(value => value.toLocaleLowerCase(i18n.language).includes(q)));
+  }, [conversations, query, i18n.language]);
+  return <HostPage scroll={false} bottomSafe={false}>
+    <View style={s.content}>
+      <HostHeader title={t('hostMessages.title')} subtitle={t('hostFlow.messages.subtitle')} />
+      <View style={s.search}>
+        <MaterialIcons name="search" size={22} color={colors.inkSubtle} />
+        <TextInput value={query} onChangeText={setQuery} style={s.input} placeholder={t('hostMessages.search')}
+          accessibilityLabel={t('hostMessages.search')} placeholderTextColor={colors.inkSubtle} />
+        {!!query && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('hostFlow.messages.clearSearch')}
+          style={s.iconButton} onPress={() => setQuery('')}><MaterialIcons name="close" size={20} color={colors.ink} /></TouchableOpacity>}
       </View>
-      
-      <View style={styles.messageContent}>
-        <View style={styles.messageHeader}>
-          <Text style={[styles.senderName, item.unread && styles.unreadText]}>
-            {item.sender}
-          </Text>
-          <Text style={styles.timestamp}>{item.timestamp}</Text>
-        </View>
-        
-        <Text style={styles.propertyName} numberOfLines={1}>
-          {item.property}
-        </Text>
-        
-        <Text style={[styles.lastMessage, item.unread && styles.unreadText]} numberOfLines={2}>
-          {item.lastMessage}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-};
-
-const HostMessagesScreen = () => {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const navigation = useNavigation<HostScreenNavigationProp>();
-  const [searchQuery, setSearchQuery] = React.useState('');
-  
-  const onChangeSearch = (query) => setSearchQuery(query);
-  
-  const navigateToConversation = (messageId) => {
-    // Navigation vers la conversation
-    console.log(`Navigating to conversation ${messageId}`);
-    // navigation.navigate('Conversation', { conversationId: messageId });
-  };
-  
-  return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Messagerie</Text>
-      </View>
-      
-      <Surface elevation={1} style={styles.searchContainer}>
-        <Searchbar
-          placeholder="Rechercher dans les messages"
-          onChangeText={onChangeSearch}
-          value={searchQuery}
-          style={styles.searchbar}
-          inputStyle={styles.searchInput}
-          iconColor="#717171"
-        />
-      </Surface>
-      
-      <Animated.View entering={FadeInUp.duration(500)} style={{ flex: 1 }}>
-        {mockMessages.length > 0 ? (
-          <FlatList
-            data={mockMessages}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <MessageItem item={item} onPress={() => navigateToConversation(item.id)} />
-            )}
-            ItemSeparatorComponent={() => <Divider style={styles.divider} />}
-          />
-        ) : (
-          <View style={styles.emptyContainer}>
-            <MaterialIcons name="chat-bubble-outline" size={80} color="#BBBBBB" />
-            <Text style={styles.emptyText}>Aucun message</Text>
-            <Text style={styles.emptySubtext}>
-              Vos conversations avec les voyageurs apparaîtront ici.
-            </Text>
-          </View>
-        )}
-      </Animated.View>
-    </SafeAreaView>
-  );
-};
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#000000',
-  },
-  searchContainer: {
-    padding: 8,
-    backgroundColor: '#FFFFFF',
-  },
-  searchbar: {
-    borderRadius: 30,
-    height: 40,
-    backgroundColor: '#F5F5F5',
-  },
-  searchInput: {
-    fontSize: 14,
-  },
-  messageItem: {
-    flexDirection: 'row',
-    padding: 16,
-    backgroundColor: '#FFFFFF',
-  },
-  avatarContainer: {
-    marginRight: 16,
-    position: 'relative',
-  },
-  unreadIndicator: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#FF5A5F',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  messageContent: {
-    flex: 1,
-  },
-  messageHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  senderName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#000000',
-  },
-  unreadText: {
-    fontWeight: '700',
-    color: '#000000',
-  },
-  timestamp: {
-    fontSize: 12,
-    color: '#717171',
-  },
-  propertyName: {
-    fontSize: 14,
-    color: '#717171',
-    marginBottom: 4,
-  },
-  lastMessage: {
-    fontSize: 14,
-    color: '#717171',
-    lineHeight: 20,
-  },
-  divider: {
-    marginLeft: 80,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  emptyText: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#717171',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#717171',
-    textAlign: 'center',
-    maxWidth: '80%',
-  },
+      <View style={s.filters}>{(['all', 'unread', 'archived'] as const).map(value =>
+        <TouchableOpacity key={value} accessibilityRole="tab" accessibilityState={{ selected: filter === value }}
+          onPress={() => setFilter(value)} style={[s.filter, filter === value && s.selectedFilter]}>
+          <Text style={[s.filterText, filter === value && { color: colors.primaryDark }]}>{t(`hostMessages.${value}`)}</Text>
+        </TouchableOpacity>)}</View>
+      {error !== null && <HostNotice message={error || t('hostFlow.messages.loadError')} onRetry={() => void load()} />}
+      {loading ? <ContentSkeleton style={{ paddingHorizontal: 20 }} /> :
+        <FlatList data={filtered} keyExtractor={row => row.id} refreshing={refreshing} onRefresh={load}
+          contentContainerStyle={s.list} keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={<HostEmpty icon="chat-bubble-outline"
+            title={query ? t('hostFlow.messages.noResults') : t(filter === 'archived' ? 'hostMessages.emptyArchived' : filter === 'unread' ? 'hostMessages.emptyUnread' : 'hostMessages.empty')}
+            description={query ? t('hostFlow.messages.searchHint') : t('hostMessages.emptySubtitle')} />}
+          renderItem={({ item }) => <TouchableOpacity accessibilityRole="button"
+            accessibilityLabel={`${item.guestName}, ${item.listingTitle}${item.unreadCount ? `, ${t('hostFlow.messages.unreadCount', { count: item.unreadCount })}` : ''}`}
+            onPress={() => navigation.navigate('HostConversation', { conversationId: item.id })}
+            style={[s.row, item.unreadCount > 0 && s.unreadRow]}>
+            <View style={s.avatar}><Text style={s.initial}>{item.guestName.trim().charAt(0).toUpperCase()}</Text></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={s.rowTop}><Text numberOfLines={2} style={[s.name, item.unreadCount > 0 && { fontWeight: '700' }]}>{item.guestName}</Text>
+                {item.lastMessageAt && <Text style={s.time}>{new Date(item.lastMessageAt).toLocaleDateString(i18n.language, { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short' })}</Text>}</View>
+              <Text style={s.property} numberOfLines={2}>{item.listingTitle}</Text>
+              <View style={s.rowTop}><Text style={s.preview} numberOfLines={2}>{item.lastMessageSenderId === userId ? `${t('hostFlow.messages.you')}: ` : ''}{item.lastMessageText ?? '—'}</Text>
+                {item.unreadCount > 0 && <View style={s.badge}><Text style={s.badgeText}>{item.unreadCount > 99 ? '99+' : item.unreadCount}</Text></View>}</View>
+            </View>
+          </TouchableOpacity>} />}
+    </View>
+  </HostPage>;
+}
+const s = StyleSheet.create({
+  content: { flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 10, paddingLeft: 12, minHeight: 48 },
+  input: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, color: colors.ink },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 16 },
+  filter: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border },
+  selectedFilter: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+  filterText: { fontSize: 14, fontWeight: '600', color: colors.inkSubtle },
+  list: { paddingBottom: 24 },
+  row: { flexDirection: 'row', gap: 12, paddingVertical: 18, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  unreadRow: { backgroundColor: colors.primaryLight },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 18, color: colors.primaryDark, fontWeight: '700' },
+  rowTop: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  name: { flex: 1, fontSize: 16, color: colors.ink, fontWeight: '500' },
+  time: { fontSize: 12, color: colors.inkSubtle, paddingTop: 2 },
+  property: { fontSize: 13, lineHeight: 18, color: colors.primaryDark, marginTop: 4, marginBottom: 6 },
+  preview: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.inkSubtle },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  badgeText: { fontSize: 12, color: colors.white, fontWeight: '700' },
 });
-
-export default HostMessagesScreen; 

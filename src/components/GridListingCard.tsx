@@ -1,135 +1,96 @@
-import React from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Image, 
-  Text, 
-  TouchableOpacity, 
-  Dimensions 
+import React, { useCallback } from 'react';
+import {
+  StyleSheet,
+  View,
+  Image,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { MaterialIcons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { colors, spacing, typography, borderRadius, shadows } from '../theme';
-import { ExploreListing } from '../data/exploreListings';
+import { useFavoritesStore } from '../store/favorites';
+import { Property } from '../types';
 
 interface GridListingCardProps {
-  listing: ExploreListing;
+  listing: Property;
   onPress: (listingId: string) => void;
   index: number;
-  displayMode?: 'nightly' | 'monthly';
 }
 
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - spacing[4] * 2 - spacing[3]) / 2;
-
-const GridListingCard: React.FC<GridListingCardProps> = ({ 
-  listing, 
+const GridListingCard: React.FC<GridListingCardProps> = ({
+  listing,
   onPress,
   index,
-  displayMode = 'monthly'
 }) => {
-  // Calcul du prix mensuel (approximatif, en pratique viendrait de l'API)
-  const calculateMonthlyPrice = (nightlyPrice: number) => {
-    return Math.round(nightlyPrice * 25); // Approximation simple: 25 jours par mois
-  };
-  
-  const formatPrice = () => {
-    const price = displayMode === 'monthly' 
-      ? calculateMonthlyPrice(listing.price) 
-      : listing.price;
-    
-    return `${price.toLocaleString()} ${listing.currency}`;
-  };
-  
+  const { width } = useWindowDimensions();
+  const { isFavorite, toggleSave } = useFavoritesStore();
+  const cardWidth = (width - spacing[4] * 2 - spacing[3]) / 2;
+  const formatPrice = () => `${listing.price.toLocaleString()} ${listing.currency}`;
+
   // Déterminer l'icône et le texte à afficher pour le badge
-  const getBadgeInfo = () => {
-    if (listing.longTerm) {
-      return { 
-        icon: 'event',
-        text: 'Long terme',
-        color: '#4a6da7'
-      };
-    } else if (listing.forStudents) {
-      return { 
-        icon: 'school',
-        text: 'Étudiants',
-        color: '#6a7d5e'
-      };
-    } else if (listing.nearLake) {
-      return { 
-        icon: 'water-drop',
-        text: 'Vue lac',
-        color: '#2b87b9'
-      };
-    }
-    return null;
-  };
-  
-  const badgeInfo = getBadgeInfo();
-  
+  const handlePress = useCallback(() => onPress(listing.id), [listing.id, onPress]);
+
   return (
-    <Animated.View 
+    <Animated.View
       entering={FadeInDown.delay(100 + index * 100).duration(400)}
-      style={styles.container}
+      style={[styles.container, { width: cardWidth }]}
     >
       <TouchableOpacity
         style={styles.card}
-        onPress={() => onPress(listing.id)}
+        onPress={handlePress}
         activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel={`${listing.title}, ${listing.location?.district}`}
       >
         <View style={styles.imageContainer}>
-          <Image 
-            source={{ uri: listing.images[0] }} 
+          <Image
+            source={{ uri: listing.images[0] }}
             style={styles.image}
             resizeMode="cover"
           />
-          
-          <TouchableOpacity style={styles.heartButton}>
-            <MaterialIcons name="favorite-border" size={20} color={colors.white} />
+
+          <TouchableOpacity
+            style={styles.heartButton}
+            onPress={() => { void toggleSave(listing); }}
+            accessibilityRole="button"
+            accessibilityLabel="Ajouter aux favoris"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <MaterialIcons name={isFavorite(listing.id) ? "favorite" : "favorite-border"} size={20} color={colors.white} />
           </TouchableOpacity>
-          
-          {badgeInfo && (
-            <View style={[styles.badgeContainer, { backgroundColor: badgeInfo.color }]}>
-              <MaterialIcons name={badgeInfo.icon as any} size={12} color={colors.white} />
-              <Text style={styles.badgeText}>{badgeInfo.text}</Text>
-            </View>
-          )}
+
         </View>
-        
+
         <View style={styles.contentContainer}>
           <View style={styles.topRow}>
             <Text style={styles.location} numberOfLines={1}>
-              {listing.location.district}, {listing.location.city}
+              {listing.location?.district}, {listing.location?.city}
             </Text>
-            
+
             <View style={styles.ratingContainer}>
               <MaterialIcons name="star" size={12} color={colors.black} />
               <Text style={styles.ratingText}>{listing.rating}</Text>
             </View>
           </View>
-          
+
           <Text style={styles.title} numberOfLines={2}>
             {listing.title}
           </Text>
-          
+
           <Text style={styles.propertyType}>
             {listing.type} · {listing.bedrooms} ch. · {listing.size} m²
           </Text>
-          
+
           <View style={styles.priceContainer}>
             <Text style={styles.price}>
               <Text style={styles.priceBold}>{formatPrice()}</Text>
               <Text style={styles.priceUnit}>
-                {displayMode === 'monthly' ? '/mois' : '/nuit'}
+                /mois
               </Text>
             </Text>
-            
-            {listing.furnished && (
-              <View style={styles.tagContainer}>
-                <MaterialIcons name="chair" size={12} color={colors.primary} />
-                <Text style={styles.tagText}>Meublé</Text>
-              </View>
-            )}
+
           </View>
         </View>
       </TouchableOpacity>
@@ -139,7 +100,6 @@ const GridListingCard: React.FC<GridListingCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: CARD_WIDTH,
     marginBottom: spacing[4],
   },
   card: {
@@ -208,7 +168,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: typography.fontSize.sm,
     fontWeight: '500',
-    color: colors.gray[900],
+    color: colors.gray[800],
     marginTop: spacing[1],
     height: 36, // Limit to 2 lines
   },
@@ -228,7 +188,7 @@ const styles = StyleSheet.create({
   },
   priceBold: {
     fontWeight: '600',
-    color: colors.gray[900],
+    color: colors.gray[800],
   },
   priceUnit: {
     color: colors.gray[600],
@@ -242,10 +202,10 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
   },
   tagText: {
-    fontSize: typography.fontSize.xxs,
+    fontSize: typography.fontSize.xs,
     color: colors.primary,
     marginLeft: 2,
   },
 });
 
-export default GridListingCard; 
+export default React.memo(GridListingCard);

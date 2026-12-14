@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "docs/email-templates/confirmation.html"
+        ],
+        "createdAt": "2026-12-09T15:21:37.976Z",
+        "reason": "Email templates retain a web-safe font stack for compatibility across email clients."
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "docs/email-templates/invitation.html"
+        ],
+        "createdAt": "2026-12-09T15:21:39.689Z",
+        "reason": "Email templates retain a web-safe font stack for compatibility across email clients."
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "docs/email-templates/recovery.html"
+        ],
+        "createdAt": "2026-12-09T15:21:42.102Z",
+        "reason": "Email templates retain a web-safe font stack for compatibility across email clients."
+      }
+    ]
+  }
+}
