@@ -91,7 +91,7 @@ const SearchScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         {/* Barre de recherche */}
         <Animated.View

@@ -50,7 +50,7 @@ const RecommendedQuestionsScreen = () => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
       
       <View style={[styles.header, { borderBottomColor: colors.outlineVariant }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>

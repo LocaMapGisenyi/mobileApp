@@ -158,7 +158,7 @@ const NewMessageScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
 
       <Appbar.Header
         style={{ backgroundColor: colors.surface }}

@@ -1,5 +1,6 @@
 // src/screens/GuestAccountScreen.tsx
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity,
   Modal, TextInput, ActivityIndicator, StatusBar,
@@ -185,7 +186,7 @@ const GuestAccountScreen = () => {
   const [retry, setRetry] = useState(0);
   const notificationPending = useRef(false);
   const resetSending = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const showNotice = (message: string) => { setNotice(message); scrollRef.current?.scrollTo({ y: 0, animated: true }); };
   const resetPassword = async () => {
     if (!user.email || resetSending.current) return;

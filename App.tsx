@@ -133,7 +133,7 @@ const AppContent = () => {
     let mounted = true;
     const removeLinks = installAuthLinkListener();
     const removeDiagnostics = installGlobalDiagnostics();
-    const refresh = (state: string) => {
+    const refresh = (state: string | null | undefined) => {
       if (Platform.OS !== 'web') {
         if (state === 'active') supabase.auth.startAutoRefresh();
         else supabase.auth.stopAutoRefresh();

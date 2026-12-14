@@ -1,5 +1,6 @@
 import ContentSkeleton from '../components/ContentSkeleton';
 import React, { useRef, useCallback, useState } from 'react';
+import type { TextInputInstance } from 'react-native';
 import {
   View,
   Text,
@@ -207,10 +208,10 @@ export default function HostOnboardingScreen() {
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
   const formScroll = useFormKeyboardScroll(step);
-  const nameInput = useRef<TextInput>(null);
-  const birthDateInput = useRef<TextInput>(null);
-  const nationalityInput = useRef<TextInput>(null);
-  const phoneInput = useRef<TextInput>(null);
+  const nameInput = useRef<TextInputInstance>(null);
+  const birthDateInput = useRef<TextInputInstance>(null);
+  const nationalityInput = useRef<TextInputInstance>(null);
+  const phoneInput = useRef<TextInputInstance>(null);
   const userId = useUserStore(state => state.authUser?.id ?? null);
   const sessionToken = useUserStore(state => state.session?.access_token);
   const [access, setAccess] = useState<HostAccessStatus | 'loading'>('loading');
@@ -390,7 +391,7 @@ export default function HostOnboardingScreen() {
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <SafeAreaView style={s.root}>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
+        <StatusBar barStyle="dark-content" />
 
         {/* Header */}
         <View style={{ width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8 }}>

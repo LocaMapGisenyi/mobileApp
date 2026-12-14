@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '../theme';
+import type { TextInputInstance } from 'react-native';
 
 const T = {
   labelDefault: colors.inkMid,
@@ -36,7 +37,7 @@ interface TextInputFieldProps extends TextInputProps {
   touched?: boolean;
 }
 
-const TextInputField = forwardRef<RNTextInput, TextInputFieldProps>(
+const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(
   ({ label, error, icon, secureTextEntry = false, touched, onFocus, onBlur, ...props }, ref) => {
     const [isFocused, setIsFocused] = useState(false);
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);

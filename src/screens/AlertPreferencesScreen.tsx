@@ -159,7 +159,7 @@ const AlertPreferencesScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+      <StatusBar barStyle="dark-content" />
 
       {error && <Text accessibilityRole="alert">{error}</Text>}
       {/* Header */}

@@ -1,5 +1,6 @@
 import { SkeletonScreen } from '../components/ContentSkeleton';
 import React, { useEffect, useRef, useState } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import { View, StyleSheet, ScrollView, Dimensions, TouchableOpacity, StatusBar, Platform, Share, Linking } from 'react-native';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,7 +24,7 @@ const PropertyDetailsScreen = () => {
   const navigation = useNavigation<PropertyDetailsScreenNavigationProp>();
   const { propertyId } = route.params;
   const { properties, selectedProperty, selectProperty, user, addToFavorites, removeFromFavorites } = useAppStore();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   
   const [visibleSnackbar, setVisibleSnackbar] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
@@ -615,4 +616,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default PropertyDetailsScreen; 
+export default PropertyDetailsScreen;

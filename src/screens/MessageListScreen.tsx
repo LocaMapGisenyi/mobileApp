@@ -90,7 +90,7 @@ const MessageListScreen = () => {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.title}>
@@ -125,9 +125,9 @@ const MessageListScreen = () => {
             loading || refreshing ? (
               !refreshing ? (
                 <ContentSkeleton style={{ paddingHorizontal: 20 }} />
-              ) : null
+              ) : undefined
             ) : (
-              renderEmptyList
+              renderEmptyList()
             )
           }
           showsVerticalScrollIndicator={false}

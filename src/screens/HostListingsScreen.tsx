@@ -186,7 +186,7 @@ export default function HostListingsScreen() {
                 ) : undefined
               }
             />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View style={s.property}>

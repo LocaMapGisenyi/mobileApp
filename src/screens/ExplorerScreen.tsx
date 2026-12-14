@@ -261,7 +261,7 @@ export default function ExplorerScreen() {
           isLoading ? (
             !refreshing ? (
               <ContentSkeleton variant="cards" columns={columns} count={columns * 2} style={{ paddingHorizontal: 8 }} />
-            ) : null
+            ) : undefined
           ) : !error ? (
             <View style={s.empty}>
               <MaterialIcons name="search-off" size={42} color={colors.primary} />
@@ -271,7 +271,7 @@ export default function ExplorerScreen() {
                 <Text style={s.resetText}>{t('explore.resetFilters')}</Text>
               </Pressable>
             </View>
-          ) : null
+          ) : undefined
         }
         ListFooterComponent={
           hasMore && filteredListings.length > 0 ? (
@@ -287,7 +287,7 @@ export default function ExplorerScreen() {
                 <Text style={s.retryText}>{t('explore.loadMore')}</Text>
               )}
             </Pressable>
-          ) : null
+          ) : undefined
         }
       />
 

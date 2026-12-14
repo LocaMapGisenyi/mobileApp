@@ -251,7 +251,7 @@ const ProfileScreen = () => {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="dark-content" />
       <AccountProfileEditor visible={profileEditorVisible} onClose={() => setProfileEditorVisible(false)} onSaved={() => setProfileSaved(true)} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import type { TextInputInstance } from 'react-native';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -30,9 +31,9 @@ const RegisterScreen = () => {
   const register = useUserStore(s => s.actions.register);
 
   const registering = useRef(false);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');

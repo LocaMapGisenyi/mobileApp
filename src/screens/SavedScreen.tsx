@@ -164,7 +164,7 @@ const SavedScreen = () => {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
       {error && <Text accessibilityRole="alert">{error}</Text>}
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
 
       <Appbar.Header statusBarHeight={0} style={{ backgroundColor: colors.surface }}>
         <Appbar.Content title={t('saved.title')} titleStyle={{ fontWeight: 'bold' }} />

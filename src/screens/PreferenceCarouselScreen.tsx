@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import {
   StyleSheet,
   View,
@@ -20,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 const PreferenceCarouselScreen = () => {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const { setLanguage, setCurrency, setNotifications } = usePreferences();
   const { setOnboardingCompleted } = useUserActions();
   const { t, i18n } = useTranslation();
