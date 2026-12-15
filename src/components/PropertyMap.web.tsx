@@ -20,6 +20,43 @@ function fitRegion(map: WebMap, region: Region, duration = 0) {
   ], { padding: 0, duration });
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Map pin with an optional price bubble above it; built with DOM APIs so labels are never parsed as HTML.
+function pinElement(label: string | undefined, selected: boolean): HTMLButtonElement {
+  const fill = selected ? colors.primaryDark : colors.primary;
+  const element = document.createElement('button');
+  element.type = 'button';
+  Object.assign(element.style, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px',
+    padding: '0', border: 'none', background: 'transparent', cursor: 'pointer',
+    zIndex: selected ? '2' : '1', filter: 'drop-shadow(0 2px 3px rgba(37, 53, 31, 0.35))' });
+  if (label) {
+    const bubble = document.createElement('span');
+    bubble.textContent = label;
+    Object.assign(bubble.style, { padding: '3px 8px', borderRadius: '12px', font: '600 12px system-ui', whiteSpace: 'nowrap',
+      background: selected ? fill : colors.surface, color: selected ? colors.onPrimary : colors.primaryDark,
+      border: `1px solid ${fill}` });
+    element.appendChild(bubble);
+  }
+  const size = selected ? 40 : 32;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 32');
+  svg.setAttribute('width', String(size * 0.75));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  const body = document.createElementNS(SVG_NS, 'path');
+  body.setAttribute('d', 'M12 0C5.4 0 0 5.3 0 11.9 0 20.8 12 32 12 32s12-11.2 12-20.1C24 5.3 18.6 0 12 0z');
+  body.setAttribute('fill', fill);
+  body.setAttribute('stroke', '#ffffff');
+  body.setAttribute('stroke-width', '1.5');
+  const dot = document.createElementNS(SVG_NS, 'circle');
+  dot.setAttribute('cx', '12'); dot.setAttribute('cy', '12'); dot.setAttribute('r', '4.5');
+  dot.setAttribute('fill', '#ffffff');
+  svg.append(body, dot);
+  element.appendChild(svg);
+  return element;
+}
+
 const PropertyMap = forwardRef<PropertyMapHandle, PropertyMapProps>(function PropertyMap(props, ref) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<WebMap | null>(null);
@@ -79,18 +116,15 @@ const PropertyMap = forwardRef<PropertyMapHandle, PropertyMapProps>(function Pro
     const instance = map.current;
     if (!ready || !instance) return;
     const markers = props.markers.filter(validCoordinate).map(point => {
-      const element = document.createElement('button');
-      element.type = 'button'; element.textContent = point.label || '●';
+      const element = pinElement(point.label, !!point.selected);
       element.setAttribute('aria-label', point.title || point.label || t('map.locationMarker'));
       element.title = point.title || '';
-      Object.assign(element.style, { border: `1px solid ${colors.primary}`, borderRadius: '18px', padding: '6px 10px',
-        minHeight: '36px', font: '600 13px system-ui', cursor: 'pointer', whiteSpace: 'nowrap',
-        background: point.selected ? colors.primary : colors.surface, color: point.selected ? colors.onPrimary : colors.primaryDark });
       element.addEventListener('click', event => {
         event.stopPropagation();
         if (latest.current.interactive !== false) latest.current.onMarkerPress?.(point.id);
       });
-      const marker = new Marker({ element, draggable: props.interactive !== false && !!point.draggable })
+      // anchor 'bottom' puts the pin tip exactly on the coordinate.
+      const marker = new Marker({ element, anchor: 'bottom', draggable: props.interactive !== false && !!point.draggable })
         .setLngLat([point.longitude, point.latitude]).addTo(instance);
       marker.on('dragend', () => {
         const position = marker.getLngLat().wrap();
