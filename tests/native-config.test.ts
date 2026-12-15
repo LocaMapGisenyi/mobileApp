@@ -115,6 +115,15 @@ describe('native release isolation', () => {
     expect(() => nativeConfig(context)).toThrow(variable);
   });
 
+  it('accepts the AQ. Google Cloud key format and rejects other values', () => {
+    release();
+    const variable = 'GOOGLE_MAPS_ANDROID_API_KEY';
+    vi.stubEnv(variable, `AQ.Ab8R${'x'.repeat(40)}_y`);
+    expect(() => nativeConfig(context)).not.toThrow();
+    vi.stubEnv(variable, 'not-a-maps-key');
+    expect(() => nativeConfig(context)).toThrow(variable);
+  });
+
   it('configures Google Maps only for Android and does not expose keys in extra', () => {
     release();
     const config = nativeConfig(context);

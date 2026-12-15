@@ -12,7 +12,8 @@ function mapsKey(name: string, required: boolean): string | undefined {
   const value = process.env[name]?.trim();
   if (!value && !required) return undefined;
   if (!value) throw new Error(`Native release: ${name} is required.`);
-  if (!/^AIza[A-Za-z0-9_-]{35}$/.test(value)) throw new Error(`Native release: ${name} must be a Google Maps API key.`);
+  // Classic keys start with AIza; newer Google Cloud keys use the AQ. format.
+  if (!/^(AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9._-]{20,100})$/.test(value)) throw new Error(`Native release: ${name} must be a Google Maps API key.`);
   return value;
 }
 
