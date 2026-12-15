@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session, User as AuthUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { authSignupRedirectUrl } from '../lib/authRedirects';
 import { setAccountIdentity } from '../lib/accountScope';
 import type { User } from '../types';
 
@@ -16,6 +17,7 @@ interface UserState {
   session: Session | null;
   authUser: AuthUser | null;
   passwordRecovery: boolean;
+  emailConfirmation: { status: 'checking' | 'confirmed' | 'error'; email?: string } | null;
   loading: boolean;
   error: string | null;
   actions: {
@@ -30,6 +32,7 @@ interface UserState {
     uploadAvatar(formData: FormData): Promise<void>;
     changePassword(currentPassword: string, newPassword: string): Promise<void>;
     clearError(): void;
+    clearEmailConfirmation(): void;
   };
 }
 let subscription: { unsubscribe(): void } | undefined;
@@ -78,7 +81,7 @@ export const useUserStore = create<UserState>((set, get) => {
     finally { set({ loading: false }); }
   };
   return {
-    user: { ...blankUser }, session: null, authUser: null, passwordRecovery: false, loading: false, error: null,
+    user: { ...blankUser }, session: null, authUser: null, passwordRecovery: false, emailConfirmation: null, loading: false, error: null,
     actions: {
       initAuth: async () => {
         subscription?.unsubscribe();
@@ -104,7 +107,10 @@ export const useUserStore = create<UserState>((set, get) => {
       }),
       register: (data) => run(async () => {
         const { data: result, error } = await supabase.auth.signUp({ email: data.email, password: data.password,
-          options: { data: { full_name: data.fullName, phone_number: data.phoneNumber ?? null } } });
+          options: {
+            emailRedirectTo: authSignupRedirectUrl(),
+            data: { full_name: data.fullName, phone_number: data.phoneNumber ?? null },
+          } });
         if (error) throw error;
         applySession(result.session);
         if (result.session) await loadProfile();
@@ -146,6 +152,7 @@ export const useUserStore = create<UserState>((set, get) => {
         if (error) throw error;
       }),
       clearError: () => set({ error: null }),
+      clearEmailConfirmation: () => set({ emailConfirmation: null }),
     },
   };
 });

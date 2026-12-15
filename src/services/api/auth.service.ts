@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { authRedirectUrl } from '../../lib/authLinks';
+import { authRedirectUrl, authSignupRedirectUrl } from '../../lib/authRedirects';
 
 export const authService = {
   login: async (email: string, password: string): Promise<{ user: { id: string; fullName: string; email: string; avatar?: string }; token: string }> => {
@@ -18,7 +18,10 @@ export const authService = {
     const { data, error } = await supabase.auth.signUp({
       email: userData.email,
       password: userData.password,
-      options: { data: { full_name: userData.fullName, phone_number: userData.phoneNumber ?? null } },
+      options: {
+        emailRedirectTo: authSignupRedirectUrl(),
+        data: { full_name: userData.fullName, phone_number: userData.phoneNumber ?? null },
+      },
     });
     if (error) throw new Error(error.message);
     const user = data.user!;

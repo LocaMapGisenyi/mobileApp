@@ -29,6 +29,12 @@
         ],
         "createdAt": "2026-12-09T15:21:42.102Z",
         "reason": "Email templates retain a web-safe font stack for compatibility across email clients."
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-14T16:51:47.793Z",
+        "reason": "Codex: the email templates intentionally use broadly supported system fonts so confirmation emails render consistently across mail clients"
       }
     ]
   }

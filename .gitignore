@@ -43,3 +43,4 @@ backups/
 # typescript
 *.tsbuildinfo
 output/rapport/
+.vercel

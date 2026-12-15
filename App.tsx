@@ -15,8 +15,10 @@ import ToastManager from './src/components/ToastManager';
 import { installAuthLinkListener } from './src/lib/authLinks';
 import { supabase } from './src/lib/supabase';
 import NewPasswordScreen from './src/screens/NewPasswordScreen';
+import EmailStatusScreen from './src/screens/EmailStatusScreen';
 import { useMessagesStore } from './src/store/messages';
 import AppErrorBoundary from './src/components/AppErrorBoundary';
+import PWAInstallGuide from './src/components/PWAInstallGuide';
 import { captureError, installGlobalDiagnostics } from './src/lib/diagnostics';
 
 // Configuration complète des polices pour React Native Paper
@@ -124,6 +126,7 @@ const AppContent = () => {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(true);
   const recovery = useUserStore(s => s.passwordRecovery);
+  const emailConfirmation = useUserStore(s => s.emailConfirmation);
   const userId = useUserStore(s => s.authUser?.id);
   const authError = useUserStore(s => s.error);
 
@@ -165,7 +168,7 @@ const AppContent = () => {
     };
   }, []);
 
-  if (isLoading) return <SkeletonScreen variant="cards" count={2} />;
+  if (isLoading && !emailConfirmation) return <SkeletonScreen variant="cards" count={2} />;
 
   return (
     <View style={styles.container}>
@@ -178,8 +181,18 @@ const AppContent = () => {
           </Pressable>
         </View>
       </SafeAreaView>}
-      {recovery ? <NewPasswordScreen /> : <AppNavigator />}
+      {emailConfirmation ? (
+        <EmailStatusScreen
+          status={emailConfirmation.status}
+          email={emailConfirmation.email}
+          onContinue={() => {
+            useUserStore.getState().actions.clearEmailConfirmation();
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState({}, '', '/');
+          }}
+        />
+      ) : recovery ? <NewPasswordScreen /> : <AppNavigator />}
       <ToastManager />
+      <PWAInstallGuide />
     </View>
   );
 };
