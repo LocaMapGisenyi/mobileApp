@@ -21,6 +21,8 @@ if ((profile !== undefined && !['staging', 'preview', 'production'].includes(pro
 const env = { ...process.env, EAS_BUILD_PLATFORM: platform };
 if (profile) {
   env.EAS_BUILD_PROFILE = profile;
+  // Validate as the EAS build worker does; app.config skips checks on the local CLI pass.
+  env.EAS_BUILD = 'true';
   // Preserve an explicitly supplied variant so app.config catches mismatches.
   env.APP_VARIANT ||= profile === 'production' ? 'production' : 'staging';
 }
