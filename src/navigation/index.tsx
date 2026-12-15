@@ -1,10 +1,10 @@
 import React, { Component, ErrorInfo } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, type LinkingOptions } from '@react-navigation/native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useTheme } from 'react-native-paper';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors, spacing, typography, borderRadius } from '../theme';
 import { useTranslation } from 'react-i18next';
@@ -89,6 +89,45 @@ class NavigationErrorBoundary extends Component<
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
+
+// Keep host URLs in sync with navigation on web so a page refresh can reopen
+// the host workspace and listing editor instead of starting at the guest tabs.
+const webLinking: LinkingOptions<RootStackParamList> = {
+  prefixes: [],
+  config: {
+    screens: {
+      MainTabs: {
+        path: '',
+        screens: {
+          Explorer: '',
+          Favorites: 'favorites',
+          MessagesList: 'messages',
+          Profile: 'profile',
+        },
+      },
+      HostDashboard: {
+        path: 'host',
+        screens: {
+          HostToday: '',
+          HostAvailability: 'calendar',
+          HostProperties: 'listings',
+          HostInbox: 'messages',
+          HostMenu: 'profile',
+        },
+      },
+      HostOnboarding: 'host/onboarding',
+      CreateListing: 'host/new-listing',
+      HostListing: 'host/listing/:propertyId',
+      HostBookings: 'host/bookings',
+      HostBookingDetail: 'host/bookings/:bookingId',
+      HostConversation: 'host/conversations/:conversationId',
+      HostResources: 'host/resources',
+      HostReferral: 'host/referrals',
+      HostCoHost: 'host/co-hosts',
+      HostCalendar: 'host/calendar/:propertyId',
+    },
+  },
+};
 
 // ─── Custom Tab Bar ───────────────────────────────────────────────────────────
 const TAB_CONFIGS = [
@@ -278,7 +317,7 @@ const AppNavigator = () => {
 
   return (
     <NavigationErrorBoundary>
-      <NavigationContainer>
+      <NavigationContainer linking={Platform.OS === 'web' ? webLinking : undefined}>
         <Stack.Navigator screenOptions={screenOptions}>
           {!isAuthenticated ? (
             // Flux d'authentification
