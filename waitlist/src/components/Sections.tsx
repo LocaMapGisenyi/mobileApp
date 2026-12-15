@@ -1,74 +1,350 @@
-import type { Locale, MessageKey } from '../i18n';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { MessageKey } from '../i18n';
+import type { SignupIntent } from '../lib/signup';
+import {
+  BrandMark,
+  IconArrowLeft,
+  IconArrowRight,
+  IconCalendarCheck,
+  IconChat,
+  IconCompass,
+  IconHome,
+  IconKey,
+  IconShieldCheck,
+  IconTag,
+  IconUserPlus,
+} from './Icons';
+import { Media } from './Media';
 
-type Props = { locale: Locale; t: (key: MessageKey) => string };
+type T = (key: MessageKey) => string;
 
-export function Sections({ locale, t }: Props) {
+type Props = {
+  t: T;
+  onOpenSignup: (intent?: SignupIntent) => void;
+};
+
+type Hood = {
+  src: string;
+  nameKey: MessageKey;
+  textKey: MessageKey;
+  altKey: MessageKey;
+};
+
+const hoods: Hood[] = [
+  {
+    src: '/images/hood-lake.webp',
+    nameKey: 'hoodLakeName',
+    textKey: 'hoodLakeText',
+    altKey: 'hoodLakeAlt',
+  },
+  {
+    src: '/images/hood-centre.webp',
+    nameKey: 'hoodCentreName',
+    textKey: 'hoodCentreText',
+    altKey: 'hoodCentreAlt',
+  },
+  {
+    src: '/images/hood-hills.webp',
+    nameKey: 'hoodHillsName',
+    textKey: 'hoodHillsText',
+    altKey: 'hoodHillsAlt',
+  },
+  {
+    src: '/images/hood-nyamyumba.webp',
+    nameKey: 'hoodNyamyumbaName',
+    textKey: 'hoodNyamyumbaText',
+    altKey: 'hoodNyamyumbaAlt',
+  },
+];
+
+export function Sections({ t, onOpenSignup }: Props) {
   return (
     <>
-      <section className="benefits-section section-wrap" id="homes" aria-labelledby="benefits-title">
-        <div className="section-heading">
-          <p className="eyebrow">{t('benefitsEyebrow')}</p>
-          <h2 id="benefits-title">{t('benefitsTitle')}</h2>
-          <p>{t('benefitsText')}</p>
-        </div>
-        <div className="benefit-grid">
-          <article className="benefit-card tenant-card">
-            <div className="card-topline"><span>01</span><span aria-hidden="true">↘</span></div>
-            <div className="benefit-icon tenant-large" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m5 18 15-12 15 12v16H24V23h-8v11H5z" /><path d="M13 17h.1M27 17h.1" /></svg></div>
-            <h3>{t('tenantBenefitTitle')}</h3>
-            <p>{t('tenantBenefitText')}</p>
-            <a href="#signup" className="card-link">{t('tenantRole')} <span aria-hidden="true">↗</span></a>
-          </article>
-          <article className="benefit-card host-card">
-            <div className="card-topline"><span>02</span><span aria-hidden="true">↘</span></div>
-            <div className="benefit-icon host-large" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 34V13L20 6l13 7v21M4 34h32M14 19h3m6 0h3m-12 7h3m6 0h3m-6 8v-6h4v6" /></svg></div>
-            <h3>{t('landlordBenefitTitle')}</h3>
-            <p>{t('landlordBenefitText')}</p>
-            <a href="#signup" className="card-link">{t('landlordRole')} <span aria-hidden="true">↗</span></a>
-          </article>
-        </div>
-      </section>
+      <Paths t={t} onOpenSignup={onOpenSignup} />
+      <Neighborhoods t={t} onOpenSignup={onOpenSignup} />
+      <Steps t={t} />
+      <Trust t={t} onOpenSignup={onOpenSignup} />
+      <Closing t={t} onOpenSignup={onOpenSignup} />
+    </>
+  );
+}
 
-      <section className="steps-section" id="how-it-works" aria-labelledby="steps-title">
-        <div className="section-wrap steps-inner">
+function Paths({ t, onOpenSignup }: { t: T; onOpenSignup: (intent: SignupIntent) => void }) {
+  return (
+    <section className="section paths" id="homes" aria-labelledby="paths-title">
+      <div className="container">
+        <div className="section-head" data-reveal>
+          <div className="section-head__copy">
+            <h2 id="paths-title">{t('benefitsTitle')}</h2>
+            <p>{t('benefitsText')}</p>
+          </div>
+        </div>
+
+        <div className="path-grid">
+          <article className="path-card path-card--tenant" data-reveal>
+            <div className="path-card__media">
+              <Media src="/images/path-tenant.webp" alt={t('pathTenantAlt')} />
+              <span className="path-card__tag">
+                <span className="path-card__dot" aria-hidden="true" />
+                {t('pathTenantBadge')}
+              </span>
+            </div>
+            <div className="path-card__body">
+              <div className="path-card__title-row">
+                <span className="path-card__icon" aria-hidden="true"><IconHome /></span>
+                <h3>{t('tenantBenefitTitle')}</h3>
+              </div>
+              <p>{t('tenantBenefitText')}</p>
+              <button
+                type="button"
+                className="path-card__cta"
+                onClick={() => onOpenSignup('tenant')}
+                aria-haspopup="dialog"
+              >
+                {t('tenantCta')}
+                <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
+              </button>
+            </div>
+          </article>
+
+          <article className="path-card path-card--host" data-reveal>
+            <div className="path-card__media">
+              <Media src="/images/path-host.webp" alt={t('pathHostAlt')} />
+              <span className="path-card__tag">
+                <span className="path-card__dot path-card__dot--host" aria-hidden="true" />
+                {t('pathHostBadge')}
+              </span>
+            </div>
+            <div className="path-card__body">
+              <div className="path-card__title-row">
+                <span className="path-card__icon" aria-hidden="true"><IconKey /></span>
+                <h3>{t('landlordBenefitTitle')}</h3>
+              </div>
+              <p>{t('landlordBenefitText')}</p>
+              <button
+                type="button"
+                className="path-card__cta"
+                onClick={() => onOpenSignup('landlord')}
+                aria-haspopup="dialog"
+              >
+                {t('landlordCta')}
+                <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Neighborhoods({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const update = () => {
+      setCanPrev(rail.scrollLeft > 4);
+      setCanNext(rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 4);
+    };
+    update();
+    rail.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      rail.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  const scrollRail = (direction: 1 | -1) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const card = rail.querySelector<HTMLElement>('.rail-card');
+    const step = (card ? card.offsetWidth : 300) + 18;
+    const perView = Math.max(1, Math.floor(rail.clientWidth / step));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rail.scrollBy({
+      left: direction * step * Math.max(1, perView - 1),
+      behavior: reduce ? 'auto' : 'smooth',
+    });
+  };
+
+  return (
+    <section className="section neighborhoods" id="gisenyi" aria-labelledby="gisenyi-title">
+      <div className="container">
+        <div className="section-head section-head--split" data-reveal>
+          <div className="section-head__copy">
+            <h2 id="gisenyi-title">{t('gisenyiTitle')}</h2>
+            <p>{t('gisenyiText')}</p>
+          </div>
+          <div className="rail-controls">
+            <button
+              type="button"
+              className="rail-button"
+              onClick={() => scrollRail(-1)}
+              disabled={!canPrev}
+              aria-label={t('gisenyiPrev')}
+            >
+              <IconArrowLeft />
+            </button>
+            <button
+              type="button"
+              className="rail-button"
+              onClick={() => scrollRail(1)}
+              disabled={!canNext}
+              aria-label={t('gisenyiNext')}
+            >
+              <IconArrowRight />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="rail" ref={railRef} tabIndex={0} role="region" aria-label={t('gisenyiTitle')}>
+        {hoods.map(hood => (
+          <article className="rail-card" key={hood.nameKey}>
+            <div className="rail-card__media">
+              <Media src={hood.src} alt={t(hood.altKey)} />
+            </div>
+            <div className="rail-card__shade" aria-hidden="true" />
+            <div className="rail-card__body">
+              <h3>{t(hood.nameKey)}</h3>
+              <p>{t(hood.textKey)}</p>
+            </div>
+          </article>
+        ))}
+
+        <article className="rail-card rail-card--cta">
+          <BrandMark className="rail-cta__mark" ringColor="var(--orange)" />
+          <div className="rail-cta__body">
+            <h3>{t('railCtaTitle')}</h3>
+            <p>{t('railCtaText')}</p>
+          </div>
+          <button
+            type="button"
+            className="rail-cta__link"
+            onClick={onOpenSignup}
+            aria-haspopup="dialog"
+          >
+            {t('railCtaButton')}
+            <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
+          </button>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+function Steps({ t }: { t: T }) {
+  const steps: { titleKey: MessageKey; textKey: MessageKey; icon: ReactNode }[] = [
+    { titleKey: 'stepOneTitle', textKey: 'stepOneText', icon: <IconUserPlus /> },
+    { titleKey: 'stepTwoTitle', textKey: 'stepTwoText', icon: <IconCompass /> },
+    { titleKey: 'stepThreeTitle', textKey: 'stepThreeText', icon: <IconCalendarCheck /> },
+  ];
+
+  return (
+    <section className="section steps-section" id="how-it-works" aria-labelledby="steps-title">
+      <div className="container">
+        <div className="steps-panel" data-reveal>
           <div className="steps-intro">
-            <p className="eyebrow">{t('howEyebrow')}</p>
             <h2 id="steps-title">{t('howTitle')}</h2>
+            <p>{t('howText')}</p>
           </div>
           <ol className="steps-list">
-            <li><span className="step-number">01</span><div><h3>{t('stepOneTitle')}</h3><p>{t('stepOneText')}</p></div></li>
-            <li><span className="step-number">02</span><div><h3>{t('stepTwoTitle')}</h3><p>{t('stepTwoText')}</p></div></li>
-            <li><span className="step-number">03</span><div><h3>{t('stepThreeTitle')}</h3><p>{t('stepThreeText')}</p></div></li>
+            {steps.map((step, index) => (
+              <li className="step" key={step.titleKey}>
+                <span className="step__number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                <div className="step__content">
+                  <span className="step__icon" aria-hidden="true">{step.icon}</span>
+                  <div>
+                    <h3>{t(step.titleKey)}</h3>
+                    <p>{t(step.textKey)}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
           </ol>
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <section className="approach-section section-wrap" id="approach" aria-labelledby="approach-title">
-        <div className="approach-photo">
-          <img src="/gisenyi-header.png" alt={locale === 'fr' ? 'Rive du lac Kivu à Gisenyi' : 'The shore of Lake Kivu in Gisenyi'} loading="lazy" />
-          <div className="photo-caption"><span className="caption-pin" aria-hidden="true">⌖</span> Gisenyi, Rwanda</div>
-        </div>
-        <div className="approach-copy">
-          <p className="eyebrow">{t('trustEyebrow')}</p>
-          <h2 id="approach-title">{t('trustTitle')}</h2>
-          <p className="approach-lede">{t('trustText')}</p>
-          <ul className="trust-list">
-            <li><span aria-hidden="true">✓</span>{t('trustPointOne')}</li>
-            <li><span aria-hidden="true">✓</span>{t('trustPointTwo')}</li>
-            <li><span aria-hidden="true">✓</span>{t('trustPointThree')}</li>
-          </ul>
-        </div>
-      </section>
+function Trust({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) {
+  return (
+    <section className="section trust-section" id="approach" aria-labelledby="approach-title">
+      <div className="container">
+        <div className="trust-grid">
+          <div className="trust-media" data-reveal>
+            <div className="trust-photo">
+              <Media src="/images/approach-gisenyi.webp" alt={t('trustAlt')} />
+            </div>
+            <div className="trust-chip">
+              <span className="trust-chip__icon" aria-hidden="true"><IconTag /></span>
+              <div className="trust-chip__copy">
+                <strong>{t('trustChipTitle')}</strong>
+                <span>{t('trustChipText')}</span>
+              </div>
+            </div>
+          </div>
 
-      <section className="closing-section" aria-labelledby="closing-title">
-        <div className="closing-orbit orbit-one" aria-hidden="true" />
-        <div className="closing-orbit orbit-two" aria-hidden="true" />
-        <div className="closing-inner">
-          <p className="eyebrow">{t('closingEyebrow')}</p>
+          <div className="trust-copy" data-reveal>
+            <h2 id="approach-title">{t('trustTitle')}</h2>
+            <p>{t('trustText')}</p>
+            <ul className="trust-list">
+              <li>
+                <span className="trust-list__icon" aria-hidden="true"><IconShieldCheck /></span>
+                <span>{t('trustPointOne')}</span>
+              </li>
+              <li>
+                <span className="trust-list__icon" aria-hidden="true"><IconChat /></span>
+                <span>{t('trustPointTwo')}</span>
+              </li>
+              <li>
+                <span className="trust-list__icon" aria-hidden="true"><IconTag /></span>
+                <span>{t('trustPointThree')}</span>
+              </li>
+            </ul>
+            <button
+              type="button"
+              className="trust-cta"
+              onClick={onOpenSignup}
+              aria-haspopup="dialog"
+            >
+              {t('trustCta')}
+              <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Closing({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) {
+  return (
+    <section className="closing-section" aria-labelledby="closing-title">
+      <div className="container">
+        <div className="closing-panel" data-reveal>
+          <BrandMark className="closing-panel__mark" ringColor="var(--orange)" />
           <h2 id="closing-title">{t('closingTitle')}</h2>
-          <a href="#signup" className="closing-button">{t('closingCta')} <span aria-hidden="true">↗</span></a>
+          <div className="closing-action">
+            <button
+              type="button"
+              className="closing-button"
+              onClick={onOpenSignup}
+              aria-haspopup="dialog"
+            >
+              {t('closingCta')}
+              <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
+            </button>
+            <p className="closing-note">{t('closingNote')}</p>
+          </div>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
