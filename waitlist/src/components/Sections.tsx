@@ -73,7 +73,7 @@ function Paths({ t, onOpenSignup }: { t: T; onOpenSignup: (intent: SignupIntent)
   return (
     <section className="section paths" id="homes" aria-labelledby="paths-title">
       <div className="container">
-        <div className="section-head" data-reveal>
+        <div className="section-head paths__head">
           <div className="section-head__copy">
             <h2 id="paths-title">{t('benefitsTitle')}</h2>
             <p>{t('benefitsText')}</p>
@@ -81,7 +81,7 @@ function Paths({ t, onOpenSignup }: { t: T; onOpenSignup: (intent: SignupIntent)
         </div>
 
         <div className="path-grid">
-          <article className="path-card path-card--tenant" data-reveal>
+          <article className="path-card path-card--tenant">
             <div className="path-card__media">
               <Media src="/images/path-tenant.webp" alt={t('pathTenantAlt')} />
               <span className="path-card__tag">
@@ -107,7 +107,7 @@ function Paths({ t, onOpenSignup }: { t: T; onOpenSignup: (intent: SignupIntent)
             </div>
           </article>
 
-          <article className="path-card path-card--host" data-reveal>
+          <article className="path-card path-card--host">
             <div className="path-card__media">
               <Media src="/images/path-host.webp" alt={t('pathHostAlt')} />
               <span className="path-card__tag">
@@ -140,6 +140,7 @@ function Paths({ t, onOpenSignup }: { t: T; onOpenSignup: (intent: SignupIntent)
 
 function Neighborhoods({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) {
   const railRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
 
@@ -149,6 +150,9 @@ function Neighborhoods({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) 
     const update = () => {
       setCanPrev(rail.scrollLeft > 4);
       setCanNext(rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 4);
+      const max = rail.scrollWidth - rail.clientWidth;
+      const progress = max > 0 ? Math.min(1, Math.max(0, rail.scrollLeft / max)) : 1;
+      sectionRef.current?.style.setProperty('--rail-progress', progress.toFixed(4));
     };
     update();
     rail.addEventListener('scroll', update, { passive: true });
@@ -173,9 +177,9 @@ function Neighborhoods({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) 
   };
 
   return (
-    <section className="section neighborhoods" id="gisenyi" aria-labelledby="gisenyi-title">
+    <section className="section neighborhoods" id="gisenyi" aria-labelledby="gisenyi-title" ref={sectionRef}>
       <div className="container">
-        <div className="section-head section-head--split" data-reveal>
+        <div className="section-head section-head--split neighborhoods__head">
           <div className="section-head__copy">
             <h2 id="gisenyi-title">{t('gisenyiTitle')}</h2>
             <p>{t('gisenyiText')}</p>
@@ -203,70 +207,111 @@ function Neighborhoods({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) 
         </div>
       </div>
 
-      <div className="rail" ref={railRef} tabIndex={0} role="region" aria-label={t('gisenyiTitle')}>
-        {hoods.map(hood => (
-          <article className="rail-card" key={hood.nameKey}>
-            <div className="rail-card__media">
-              <Media src={hood.src} alt={t(hood.altKey)} />
-            </div>
-            <div className="rail-card__shade" aria-hidden="true" />
-            <div className="rail-card__body">
-              <h3>{t(hood.nameKey)}</h3>
-              <p>{t(hood.textKey)}</p>
-            </div>
-          </article>
-        ))}
+      <div className="rail-wrap">
+        <div className="rail" ref={railRef} tabIndex={0} role="region" aria-label={t('gisenyiTitle')}>
+          {hoods.map(hood => (
+            <article className="rail-card" key={hood.nameKey}>
+              <div className="rail-card__media">
+                <Media src={hood.src} alt={t(hood.altKey)} />
+              </div>
+              <div className="rail-card__shade" aria-hidden="true" />
+              <div className="rail-card__body">
+                <h3>{t(hood.nameKey)}</h3>
+                <p>{t(hood.textKey)}</p>
+              </div>
+            </article>
+          ))}
 
-        <article className="rail-card rail-card--cta">
-          <BrandMark className="rail-cta__mark" ringColor="var(--orange)" />
-          <div className="rail-cta__body">
-            <h3>{t('railCtaTitle')}</h3>
-            <p>{t('railCtaText')}</p>
+          <article className="rail-card rail-card--cta">
+            <BrandMark className="rail-cta__mark" ringColor="var(--orange)" />
+            <div className="rail-cta__body">
+              <h3>{t('railCtaTitle')}</h3>
+              <p>{t('railCtaText')}</p>
+            </div>
+            <button
+              type="button"
+              className="rail-cta__link"
+              onClick={onOpenSignup}
+              aria-haspopup="dialog"
+            >
+              {t('railCtaButton')}
+              <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
+            </button>
+          </article>
+        </div>
+
+        <div className="container">
+          <div className="rail-progress" aria-hidden="true">
+            <span className="rail-progress__fill" />
           </div>
-          <button
-            type="button"
-            className="rail-cta__link"
-            onClick={onOpenSignup}
-            aria-haspopup="dialog"
-          >
-            {t('railCtaButton')}
-            <span className="icon-circle" aria-hidden="true"><IconArrowRight /></span>
-          </button>
-        </article>
+        </div>
       </div>
     </section>
   );
 }
 
 function Steps({ t }: { t: T }) {
+  const flowRef = useRef<HTMLDivElement>(null);
   const steps: { titleKey: MessageKey; textKey: MessageKey; icon: ReactNode }[] = [
     { titleKey: 'stepOneTitle', textKey: 'stepOneText', icon: <IconUserPlus /> },
     { titleKey: 'stepTwoTitle', textKey: 'stepTwoText', icon: <IconCompass /> },
     { titleKey: 'stepThreeTitle', textKey: 'stepThreeText', icon: <IconCalendarCheck /> },
   ];
 
+  useEffect(() => {
+    const flow = flowRef.current;
+    if (!flow) return;
+    const update = () => {
+      const markers = flow.querySelectorAll<HTMLElement>('.step__marker');
+      const first = markers[0];
+      const last = markers[markers.length - 1];
+      if (!first || !last) return;
+      const flowRect = flow.getBoundingClientRect();
+      const firstRect = first.getBoundingClientRect();
+      const lastRect = last.getBoundingClientRect();
+      const x = firstRect.left + firstRect.width / 2 - flowRect.left;
+      const top = firstRect.top + firstRect.height / 2 - flowRect.top;
+      const bottom = lastRect.top + lastRect.height / 2 - flowRect.top;
+      flow.style.setProperty('--steps-line-x', `${x}px`);
+      flow.style.setProperty('--steps-line-top', `${top}px`);
+      flow.style.setProperty('--steps-line-length', `${Math.max(0, bottom - top)}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(flow);
+    void document.fonts.ready.then(update);
+    return () => observer.disconnect();
+  }, [t]);
+
   return (
     <section className="section steps-section" id="how-it-works" aria-labelledby="steps-title">
       <div className="container">
-        <div className="steps-panel" data-reveal>
+        <div className="steps-panel">
           <div className="steps-intro">
             <h2 id="steps-title">{t('howTitle')}</h2>
             <p>{t('howText')}</p>
           </div>
-          <ol className="steps-list">
-            {steps.map((step, index) => (
-              <li className="step" key={step.titleKey}>
-                <span className="step__number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                <div className="step__content">
-                  <span className="step__icon" aria-hidden="true">{step.icon}</span>
-                  <div>
-                    <h3>{t(step.titleKey)}</h3>
+          <div className="steps-flow" ref={flowRef}>
+            <span className="steps-line" aria-hidden="true">
+              <span className="steps-line__fill" />
+            </span>
+            <ol className="steps-list">
+              {steps.map((step, index) => (
+                <li className="step" key={step.titleKey}>
+                  <span className="step__marker" aria-hidden="true">
+                    <span className="step__number">{String(index + 1).padStart(2, '0')}</span>
+                  </span>
+                  <div className="step__content">
+                    <h3>
+                      <span className="step__icon" aria-hidden="true">{step.icon}</span>
+                      {t(step.titleKey)}
+                    </h3>
                     <p>{t(step.textKey)}</p>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </div>
     </section>
@@ -278,7 +323,7 @@ function Trust({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) {
     <section className="section trust-section" id="approach" aria-labelledby="approach-title">
       <div className="container">
         <div className="trust-grid">
-          <div className="trust-media" data-reveal>
+          <div className="trust-media">
             <div className="trust-photo">
               <Media src="/images/approach-gisenyi.webp" alt={t('trustAlt')} />
             </div>
@@ -291,7 +336,7 @@ function Trust({ t, onOpenSignup }: { t: T; onOpenSignup: () => void }) {
             </div>
           </div>
 
-          <div className="trust-copy" data-reveal>
+          <div className="trust-copy">
             <h2 id="approach-title">{t('trustTitle')}</h2>
             <p>{t('trustText')}</p>
             <ul className="trust-list">
