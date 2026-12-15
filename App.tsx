@@ -18,6 +18,7 @@ import NewPasswordScreen from './src/screens/NewPasswordScreen';
 import EmailStatusScreen from './src/screens/EmailStatusScreen';
 import { useMessagesStore } from './src/store/messages';
 import AppErrorBoundary from './src/components/AppErrorBoundary';
+import PWAInstallGuide from './src/components/PWAInstallGuide';
 import { captureError, installGlobalDiagnostics } from './src/lib/diagnostics';
 
 // Configuration complète des polices pour React Native Paper
@@ -191,6 +192,7 @@ const AppContent = () => {
         />
       ) : recovery ? <NewPasswordScreen /> : <AppNavigator />}
       <ToastManager />
+      <PWAInstallGuide />
     </View>
   );
 };

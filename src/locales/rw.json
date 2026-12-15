@@ -29,6 +29,21 @@
     "retry": "Ongera ugerageze",
     "close": "Funga"
   },
+  "pwaInstall": {
+    "title": "Shyira LocaMap muri telefoni yawe",
+    "iosTitle": "Ongeraho LocaMap kuri Home Screen",
+    "install": "Shyiramo LocaMap",
+    "reopen": "Reba uko washyiramo LocaMap",
+    "iosStep1": "Muri Safari, kanda ahanditse Share hasi kuri ecran.",
+    "iosStep2": "Manuka hasi uhitemo “Add to Home Screen”.",
+    "iosStep3": "Kanda “Add” hejuru iburyo.",
+    "iosOtherStep1": "Fungura iyi paji muri Safari kugira ngo uyishyire kuri Home Screen.",
+    "androidStep1": "Muri Chrome, kanda menu ya ⋮ iri hejuru iburyo.",
+    "androidStep2": "Hitamo “Install app” cyangwa “Add to Home screen”.",
+    "androidStep3": "Emeza ukanda “Install” cyangwa “Add”.",
+    "otherStep1": "Fungura menu ya browser yawe.",
+    "otherStep2": "Hitamo “Install app” cyangwa “Add to Home screen”."
+  },
   "tabs": {
     "explorer": "Gushakisha",
     "guides": "Ingendanshusho",

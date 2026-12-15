@@ -29,6 +29,21 @@
     "retry": "Try again",
     "close": "Close"
   },
+  "pwaInstall": {
+    "title": "Install LocaMap on your phone",
+    "iosTitle": "Add LocaMap to your Home Screen",
+    "install": "Install LocaMap",
+    "reopen": "See how to install LocaMap",
+    "iosStep1": "In Safari, tap the Share button at the bottom of the screen.",
+    "iosStep2": "Scroll down and choose “Add to Home Screen.”",
+    "iosStep3": "Tap “Add” in the top-right corner.",
+    "iosOtherStep1": "Open this page in Safari to add it to your Home Screen.",
+    "androidStep1": "In Chrome, tap the ⋮ menu in the top-right corner.",
+    "androidStep2": "Choose “Install app” or “Add to Home screen.”",
+    "androidStep3": "Confirm by tapping “Install” or “Add.”",
+    "otherStep1": "Open your browser menu.",
+    "otherStep2": "Choose “Install app” or “Add to Home screen.”"
+  },
   "tabs": {
     "explorer": "Explore",
     "guides": "Guides",

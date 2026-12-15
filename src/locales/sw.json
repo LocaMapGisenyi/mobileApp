@@ -29,6 +29,21 @@
     "retry": "Jaribu tena",
     "close": "Funga"
   },
+  "pwaInstall": {
+    "title": "Sakinisha LocaMap kwenye simu yako",
+    "iosTitle": "Ongeza LocaMap kwenye Skrini ya Mwanzo",
+    "install": "Sakinisha LocaMap",
+    "reopen": "Angalia jinsi ya kusakinisha LocaMap",
+    "iosStep1": "Katika Safari, gusa kitufe cha Kushiriki chini ya skrini.",
+    "iosStep2": "Sogeza chini kisha uchague “Add to Home Screen”.",
+    "iosStep3": "Gusa “Add” kwenye kona ya juu kulia.",
+    "iosOtherStep1": "Fungua ukurasa huu katika Safari ili uuongeze kwenye Skrini ya Mwanzo.",
+    "androidStep1": "Katika Chrome, gusa menyu ya ⋮ kwenye kona ya juu kulia.",
+    "androidStep2": "Chagua “Install app” au “Add to Home screen”.",
+    "androidStep3": "Thibitisha kwa kugusa “Install” au “Add”.",
+    "otherStep1": "Fungua menyu ya kivinjari chako.",
+    "otherStep2": "Chagua “Install app” au “Add to Home screen”."
+  },
   "tabs": {
     "explorer": "Chunguza",
     "guides": "Miongozo",

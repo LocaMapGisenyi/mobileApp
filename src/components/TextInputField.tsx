@@ -44,8 +44,9 @@ const TextInputField = forwardRef<TextInputInstance, TextInputFieldProps>(
 
     const showError = !!(error && touched);
     const labelColor = showError ? T.labelError : isFocused ? T.labelFocus : T.labelDefault;
-    const borderColor = showError ? T.borderError : isFocused ? T.borderFocus : T.borderDefault;
-    const bgColor = showError ? T.bgError : isFocused ? T.bgFocus : T.bgDefault;
+    // Keep the field outline calm on focus; label and icon still show the active state.
+    const borderColor = showError ? T.borderError : T.borderDefault;
+    const bgColor = showError ? T.bgError : T.bgDefault;
     const iconColor = showError ? T.iconError : isFocused ? T.iconFocus : T.iconDefault;
 
     return (
