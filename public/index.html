@@ -37,6 +37,12 @@
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
     <script>
+      // Chrome can fire beforeinstallprompt before React mounts; keep it for PWAInstallGuide.
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__locamapInstallPrompt = event;
+        window.dispatchEvent(new Event('locamap-installprompt'));
+      });
       if ('serviceWorker' in navigator && location.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname)) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});

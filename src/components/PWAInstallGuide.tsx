@@ -31,16 +31,27 @@ const PWAInstallGuide = () => {
     else setPlatform('other');
     if (isStandalone) setInstalled(true);
 
+    // index.html captures the event early, because Chrome may fire it before this component mounts.
+    const early = window as Window & { __locamapInstallPrompt?: InstallPromptEvent };
+    const takeEarlyPrompt = () => {
+      if (early.__locamapInstallPrompt) setInstallPrompt(early.__locamapInstallPrompt);
+    };
+    takeEarlyPrompt();
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as InstallPromptEvent);
     };
-    const onAppInstalled = () => setInstalled(true);
+    const onAppInstalled = () => {
+      early.__locamapInstallPrompt = undefined;
+      setInstalled(true);
+    };
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('locamap-installprompt', takeEarlyPrompt);
     window.addEventListener('appinstalled', onAppInstalled);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('locamap-installprompt', takeEarlyPrompt);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
@@ -52,6 +63,8 @@ const PWAInstallGuide = () => {
     await installPrompt.prompt();
     const choice = await installPrompt.userChoice;
     if (choice.outcome === 'accepted') setInstalled(true);
+    // A prompt event can only be used once.
+    (window as Window & { __locamapInstallPrompt?: InstallPromptEvent }).__locamapInstallPrompt = undefined;
     setInstallPrompt(null);
   };
 
