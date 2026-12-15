@@ -1,14 +1,18 @@
-# Cartographie LocaMap : Apple Maps, Google Maps et TomTom
+# Cartographie LocaMap : Apple Maps, Google Maps et OpenStreetMap
 
 ## Choix actuel
 
 - iPhone et iPad : `react-native-maps` avec Apple Maps, y compris dans Expo Go. Aucune clé Google n’est nécessaire. L’utilisateur a confirmé le 30 septembre 2026 que les rues s’affichent et que la carte se déplace.
 - Android : `react-native-maps` avec Google Maps. Expo Go fournit sa configuration ; un APK/AAB LocaMap doit posséder sa clé Android restreinte.
-- Web : MapLibre GL avec les tuiles TomTom Orbis v2. Leaflet et l’ancien composant OpenStreetMap ont été retirés. La carte des logements, la fiche et le choix de position utilisent le même contrat `PropertyMap`.
+- Web : MapLibre GL avec les tuiles OpenStreetMap standard (`tile.openstreetmap.org`), sans clé, depuis le 15 décembre 2026. TomTom Orbis v2 était utilisé auparavant. Leaflet et l’ancien composant OpenStreetMap ont été retirés. La carte des logements, la fiche et le choix de position utilisent le même contrat `PropertyMap`.
 
 Les bibliothèques sont gratuites ; les services cartographiques ont leurs propres conditions et quotas. Le choix retenu n’active aucun abonnement payant.
 
-## Clé TomTom pour le web
+## Tuiles OpenStreetMap pour le web
+
+La source est définie dans `src/lib/osmMap.ts`. Aucune clé n’est nécessaire. La [politique d’utilisation des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/) impose une attribution visible (conservée par MapLibre) et un usage modéré, sans garantie de service. Si le trafic augmente, passer à un fournisseur payant basé sur OSM (MapTiler, Stadia, etc.) en ne changeant que ce fichier.
+
+## Ancienne configuration TomTom (historique)
 
 Créer un compte sur [my.tomtom.com](https://my.tomtom.com/), sélectionner l’offre gratuite et obtenir une clé autorisée à utiliser Map Display / TomTom Orbis. Le tarif consulté le 30 septembre 2026 indique **200 000 requêtes de tuiles par mois** dans l’offre gratuite, sans carte bancaire nécessaire. Une requête de tuile n’est pas un utilisateur : un affichage charge plusieurs tuiles. Suivre le quota dans le compte et vérifier les conditions applicables avant publication.
 

@@ -5,7 +5,7 @@ import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { Map as WebMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { tomtomStyle } from '../lib/tomtomMap';
+import { osmStyle } from '../lib/osmMap';
 import { validCoordinate } from '../lib/mapTypes';
 import type { Region } from '../lib/mapTypes';
 import type { PropertyMapHandle, PropertyMapProps } from './PropertyMap.types';
@@ -46,11 +46,11 @@ const PropertyMap = forwardRef<PropertyMapHandle, PropertyMapProps>(function Pro
       // Expo's public directory instead of MapLibre's inferred bundle URL.
       setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       instance = new WebMap({ container: container.current,
-        style: tomtomStyle(process.env.EXPO_PUBLIC_TOMTOM_MAPS_API_KEY ?? ''),
+        style: osmStyle(),
         center: [initial.longitude, initial.latitude], zoom: 14,
         interactive: latest.current.interactive !== false,
         attributionControl: { compact: true },
-        maxZoom: 22, pitchWithRotate: false,
+        maxZoom: 19, pitchWithRotate: false,
       });
       map.current = instance;
       instance.on('load', () => setReady(true));

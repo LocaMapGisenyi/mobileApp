@@ -31,7 +31,7 @@ La CI exécute ces contrôles. PGlite ne remplace pas les essais de concurrence 
 
 `src/screens` et `src/components` présentent les parcours. Les hooks/stores appellent `src/services` ; `src/services/api` est une façade de modèles, pas un second serveur REST. Les opérations sensibles utilisent des RPC SQL ou fonctions Edge authentifiées. Les tables privées sont protégées par RLS. `public_profiles` expose uniquement le profil public.
 
-Les cartes utilisent `react-native-maps` : Apple Maps sur iPhone et Google Maps sur Android. Le web utilise MapLibre avec TomTom (clé requise, quota gratuit). Voir [la configuration cartographique](docs/GOOGLE-MAPS.md). Les favoris et messages changent de périmètre avec le compte. L'historique de consultation reste local à l'appareil et séparé par utilisateur.
+Les cartes utilisent `react-native-maps` : Apple Maps sur iPhone et Google Maps sur Android. Le web utilise MapLibre avec les tuiles OpenStreetMap standard (sans clé). Voir [la configuration cartographique](docs/GOOGLE-MAPS.md). Les favoris et messages changent de périmètre avec le compte. L'historique de consultation reste local à l'appareil et séparé par utilisateur.
 
 Les prix restent dans la devise enregistrée. Les nouvelles annonces utilisent RWF ; les conversions approximatives ont été retirées. Le devis serveur additionne les tarifs du calendrier ou le loyer mensuel divisé par 30 ; la caution est indiquée séparément.
 
