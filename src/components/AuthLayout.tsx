@@ -50,7 +50,7 @@ export default function AuthLayout({ title, subtitle, compact, onBack, children 
         <View style={[s.layout, wide && s.layoutWide]}>
           {(!compact || wide) && (
             <ImageBackground
-              source={require('../assets/images/gisenyi_header.png')}
+              source={require('../assets/images/gisenyi_header.jpg')}
               imageStyle={s.sceneImage}
               style={[s.scene, wide && s.sceneWide]}
               accessibilityLabel={t('pro.lakeView')}

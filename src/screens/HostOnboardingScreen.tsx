@@ -424,7 +424,7 @@ export default function HostOnboardingScreen() {
               {step === 1 && (
                 <View style={s.centeredStep}>
                   <Image
-                    source={require('../assets/images/gisenyi_header.png')}
+                    source={require('../assets/images/gisenyi_header.jpg')}
                     style={s.welcomeImage}
                   />
                   <Text style={s.stepTitle}>{t('hostOnboarding.step1Title')}</Text>
