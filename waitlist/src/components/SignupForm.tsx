@@ -1,31 +1,35 @@
 import { useState, type FormEvent } from 'react';
-import type { Locale, MessageKey } from '../i18n';
-import { SignupConfigurationError } from '../lib/supabase';
+import type { MessageKey } from '../i18n';
 import { submitSignup, type SignupIntent } from '../lib/signup';
+import { SignupConfigurationError } from '../lib/supabase';
+import { IconAlert, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHome, IconKey, IconMail } from './Icons';
 
 type Props = {
-  locale: Locale;
   t: (key: MessageKey, params?: Record<string, string>) => string;
+  intent: SignupIntent | null;
+  onIntentChange: (intent: SignupIntent) => void;
+  onDone?: () => void;
 };
 
 type Field = 'fullName' | 'email' | 'password' | 'confirmPassword';
-type FormErrors = Partial<Record<Field | 'role' | 'form', string>>;
+type FormErrors = Partial<Record<Field | 'role' | 'form', MessageKey>>;
 
-export function SignupForm({ locale, t }: Props) {
-  const [intent, setIntent] = useState<SignupIntent | null>(null);
+export function SignupForm({ t, intent, onIntentChange, onDone }: Props) {
   const [values, setValues] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<'confirmation-required' | 'account-ready' | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const validate = () => {
     const next: FormErrors = {};
-    if (!values.fullName.trim()) next.fullName = t('errorRequired');
-    if (!values.email.trim()) next.email = t('errorRequired');
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) next.email = t('errorEmail');
-    if (values.password.length < 6) next.password = t('errorPasswordLength');
-    if (values.confirmPassword !== values.password) next.confirmPassword = t('errorPasswordMatch');
-    if (!intent) next.role = t('errorChooseRole');
+    if (!values.fullName.trim()) next.fullName = 'errorRequired';
+    if (!values.email.trim()) next.email = 'errorRequired';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) next.email = 'errorEmail';
+    if (values.password.length < 6) next.password = 'errorPasswordLength';
+    if (values.confirmPassword !== values.password) next.confirmPassword = 'errorPasswordMatch';
+    if (!intent) next.role = 'errorChooseRole';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -33,6 +37,11 @@ export function SignupForm({ locale, t }: Props) {
   const update = (field: Field, value: string) => {
     setValues(current => ({ ...current, [field]: value }));
     setErrors(current => ({ ...current, [field]: undefined, form: undefined }));
+  };
+
+  const chooseRole = (next: SignupIntent) => {
+    onIntentChange(next);
+    setErrors(current => ({ ...current, role: undefined, form: undefined }));
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -43,15 +52,15 @@ export function SignupForm({ locale, t }: Props) {
     try {
       setResult(await submitSignup({ ...values, signupIntent: intent }));
     } catch (error) {
-      if (error instanceof SignupConfigurationError) setErrors(current => ({ ...current, form: t('errorConfig') }));
-      else if (error instanceof TypeError) setErrors(current => ({ ...current, form: t('errorNetwork') }));
+      if (error instanceof SignupConfigurationError) setErrors(current => ({ ...current, form: 'errorConfig' }));
+      else if (error instanceof TypeError) setErrors(current => ({ ...current, form: 'errorNetwork' }));
       else if (error && typeof error === 'object' && 'kind' in error) {
         const kind = (error as { kind: string }).kind;
         const key: MessageKey = kind === 'duplicate' ? 'errorDuplicate'
           : kind === 'weak-password' ? 'errorWeakPassword'
             : kind === 'network' ? 'errorNetwork' : 'errorGeneric';
-        setErrors(current => ({ ...current, form: t(key) }));
-      } else setErrors(current => ({ ...current, form: t('errorGeneric') }));
+        setErrors(current => ({ ...current, form: key }));
+      } else setErrors(current => ({ ...current, form: 'errorGeneric' }));
     } finally {
       setSubmitting(false);
     }
@@ -60,77 +69,155 @@ export function SignupForm({ locale, t }: Props) {
   if (result) {
     const waitingForEmail = result === 'confirmation-required';
     return (
-      <section className="signup-success" aria-live="polite" aria-labelledby="signup-result-title">
-        <span className="success-icon" aria-hidden="true">✓</span>
-        <p className="form-eyebrow">{waitingForEmail ? '✦' : '✓'} {t('formEyebrow')}</p>
-        <h2 id="signup-result-title">{t(waitingForEmail ? 'checkInboxTitle' : 'accountReadyTitle')}</h2>
+      <section className="signup-card signup-success" aria-live="polite" aria-labelledby="signup-form-title">
+        <span className="success-mark" aria-hidden="true">{waitingForEmail ? <IconMail /> : <IconCheck />}</span>
+        <h2 id="signup-form-title">{t(waitingForEmail ? 'checkInboxTitle' : 'accountReadyTitle')}</h2>
         <p>{waitingForEmail ? t('checkInbox', { email: values.email.trim() }) : t('accountReady')}</p>
-        <a className="text-link" href="#top">{t('backHome')} <span aria-hidden="true">↗</span></a>
+        {onDone && (
+          <button type="button" className="text-link" onClick={onDone}>
+            {t('dialogDone')}
+            <IconArrowRight />
+          </button>
+        )}
       </section>
     );
   }
 
-  const field = (name: Field, labelKey: MessageKey, placeholderKey: MessageKey, type: string, autoComplete: string) => {
+  const textField = (
+    name: 'fullName' | 'email',
+    labelKey: MessageKey,
+    placeholderKey: MessageKey,
+    type: string,
+    autoComplete: string,
+    inputMode?: 'email',
+  ) => {
     const id = `signup-${name}`;
     const error = errors[name];
     return (
-      <div className={`field ${error ? 'field-error' : ''}`}>
+      <div className={`field ${error ? 'has-error' : ''}`.trim()}>
         <label htmlFor={id}>{t(labelKey)}</label>
         <input
           id={id}
           name={name}
           type={type}
+          inputMode={inputMode}
           autoComplete={autoComplete}
           placeholder={t(placeholderKey)}
           value={values[name]}
           onChange={event => update(name, event.target.value)}
-          aria-invalid={!!error}
+          aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           required
         />
-        {error && <span className="field-message" id={`${id}-error`}>{error}</span>}
+        {error && <span className="field__message" id={`${id}-error`} role="alert">{t(error)}</span>}
+      </div>
+    );
+  };
+
+  const passwordField = (
+    name: 'password' | 'confirmPassword',
+    labelKey: MessageKey,
+    autoComplete: string,
+    visible: boolean,
+    onToggle: () => void,
+    showKey: MessageKey,
+    hideKey: MessageKey,
+  ) => {
+    const id = `signup-${name}`;
+    const error = errors[name];
+    const toggleLabel = t(visible ? hideKey : showKey);
+    return (
+      <div className={`field ${error ? 'has-error' : ''}`.trim()}>
+        <label htmlFor={id}>{t(labelKey)}</label>
+        <div className="input-wrap">
+          <input
+            id={id}
+            name={name}
+            type={visible ? 'text' : 'password'}
+            autoComplete={autoComplete}
+            placeholder={t('passwordPlaceholder')}
+            value={values[name]}
+            onChange={event => update(name, event.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            required
+          />
+          <button
+            type="button"
+            className="input-toggle"
+            onClick={onToggle}
+            aria-label={toggleLabel}
+            aria-pressed={visible}
+          >
+            {visible ? <IconEyeOff /> : <IconEye />}
+          </button>
+        </div>
+        {error && <span className="field__message" id={`${id}-error`} role="alert">{t(error)}</span>}
       </div>
     );
   };
 
   return (
-    <form className="signup-form" onSubmit={handleSubmit} noValidate>
-      <p className="form-eyebrow"><span aria-hidden="true">✦</span> {t('formEyebrow')}</p>
-      <h2>{t('formTitle')}</h2>
-      <p className="form-intro">{t('formIntro')}</p>
+    <form className="signup-card signup-form" onSubmit={handleSubmit} noValidate aria-labelledby="signup-form-title">
+      <div className="signup-form__head">
+        <span className="signup-form__eyebrow">
+          <span className="signup-form__eyebrow-dot" aria-hidden="true" />
+          {t('formEyebrow')}
+        </span>
+        <h2 id="signup-form-title">{t('formTitle')}</h2>
+        <p>{t('formIntro')}</p>
+      </div>
 
-      <fieldset className="role-fieldset">
+      <fieldset className="role-fieldset" aria-describedby={errors.role ? 'signup-role-error' : undefined}>
         <legend>{t('roleLabel')}</legend>
-        <div className="role-options">
-          <button type="button" className={`role-option ${intent === 'tenant' ? 'selected' : ''}`} aria-pressed={intent === 'tenant'} onClick={() => { setIntent('tenant'); setErrors(current => ({ ...current, role: undefined })); }}>
-            <span className="role-icon tenant-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z" /><path d="M8 11h.01M16 11h.01" /></svg></span>
-            <span><strong>{t('tenantRole')}</strong><small>{t('tenantHint')}</small></span>
-            <span className="role-check" aria-hidden="true">{intent === 'tenant' ? '✓' : ''}</span>
+        <div className="role-options" data-selected={intent ?? 'none'}>
+          <button
+            type="button"
+            className={`role-option ${intent === 'tenant' ? 'is-selected' : ''}`.trim()}
+            aria-pressed={intent === 'tenant'}
+            onClick={() => chooseRole('tenant')}
+          >
+            <span className="role-option__icon role-option__icon--tenant" aria-hidden="true"><IconHome /></span>
+            <span className="role-option__text">
+              <strong>{t('tenantRole')}</strong>
+              <small>{t('tenantHint')}</small>
+            </span>
+            <span className="role-option__check" aria-hidden="true"><IconCheck /></span>
           </button>
-          <button type="button" className={`role-option ${intent === 'landlord' ? 'selected' : ''}`} aria-pressed={intent === 'landlord'} onClick={() => { setIntent('landlord'); setErrors(current => ({ ...current, role: undefined })); }}>
-            <span className="role-icon host-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-5 8 5v12M2 20h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 5v-4h2v4" /></svg></span>
-            <span><strong>{t('landlordRole')}</strong><small>{t('landlordHint')}</small></span>
-            <span className="role-check" aria-hidden="true">{intent === 'landlord' ? '✓' : ''}</span>
+          <button
+            type="button"
+            className={`role-option ${intent === 'landlord' ? 'is-selected' : ''}`.trim()}
+            aria-pressed={intent === 'landlord'}
+            onClick={() => chooseRole('landlord')}
+          >
+            <span className="role-option__icon role-option__icon--host" aria-hidden="true"><IconKey /></span>
+            <span className="role-option__text">
+              <strong>{t('landlordRole')}</strong>
+              <small>{t('landlordHint')}</small>
+            </span>
+            <span className="role-option__check" aria-hidden="true"><IconCheck /></span>
           </button>
         </div>
-        {errors.role && <span className="field-message" role="alert">{errors.role}</span>}
+        {errors.role && <span className="field__message" id="signup-role-error" role="alert">{t(errors.role)}</span>}
       </fieldset>
 
       <div className="form-fields">
-        {field('fullName', 'name', 'namePlaceholder', 'text', 'name')}
-        {field('email', 'email', 'emailPlaceholder', 'email', 'email')}
-        <div className="form-fields-pair">
-          {field('password', 'password', 'passwordPlaceholder', 'password', 'new-password')}
-          {field('confirmPassword', 'confirmPassword', 'passwordPlaceholder', 'password', 'new-password')}
+        {textField('fullName', 'name', 'namePlaceholder', 'text', 'name')}
+        {textField('email', 'email', 'emailPlaceholder', 'email', 'email', 'email')}
+        <div className="form-fields__pair">
+          {passwordField('password', 'password', 'new-password', showPassword, () => setShowPassword(value => !value), 'showPassword', 'hidePassword')}
+          {passwordField('confirmPassword', 'confirmPassword', 'new-password', showConfirmPassword, () => setShowConfirmPassword(value => !value), 'showConfirmPassword', 'hideConfirmPassword')}
         </div>
       </div>
 
-      {errors.form && <p className="form-error" role="alert">{errors.form}</p>}
+      {errors.form && <p className="form-error" role="alert"><IconAlert />{t(errors.form)}</p>}
+
       <button className="submit-button" type="submit" disabled={submitting} aria-busy={submitting}>
-        {submitting ? t('creatingAccount') : t('createAccount')}
-        {!submitting && <span aria-hidden="true">↗</span>}
+        {submitting && <span className="spinner" aria-hidden="true" />}
+        <span>{submitting ? t('creatingAccount') : t('createAccount')}</span>
+        {!submitting && <IconArrowRight />}
       </button>
-      <p className="form-footnote">{locale === 'fr' ? 'Simple. Gratuit. À votre rythme.' : 'Simple. Free. On your terms.'}</p>
+      <p className="form-footnote">{t('formFootnote')}</p>
     </form>
   );
 }
