@@ -480,15 +480,16 @@ const HostCoHostScreen = () => {
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <TouchableOpacity
-            style={m.overlay}
-            activeOpacity={1}
-            onPress={() => setInviteVisible(false)}
-          >
-            <View
-              style={m.sheet}
-              onStartShouldSetResponder={() => true}
-            >
+          <View style={m.overlay}>
+            {/* Backdrop is a sibling of the sheet, so taps in the form never close the modal. */}
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={() => setInviteVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
+            />
+            <View style={m.sheet}>
               <View style={m.handle} />
               <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <Text style={m.title}>{t('hostCoHost.inviteTitle')}</Text>
@@ -614,7 +615,7 @@ const HostCoHostScreen = () => {
                 <View style={{ height: 32 }} />
               </ScrollView>
             </View>
-          </TouchableOpacity>
+          </View>
         </KeyboardAvoidingView>
       </Modal>
 
@@ -625,15 +626,15 @@ const HostCoHostScreen = () => {
         animationType="slide"
         onRequestClose={() => setEditTarget(null)}
       >
-        <TouchableOpacity
-          style={m.overlay}
-          activeOpacity={1}
-          onPress={() => setEditTarget(null)}
-        >
-          <View
-            style={m.sheet}
-            onStartShouldSetResponder={() => true}
-          >
+        <View style={m.overlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setEditTarget(null)}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+          />
+          <View style={m.sheet}>
             <View style={m.handle} />
             {error && <Text style={{color: colors.error}}>{error}</Text>}
             <Text style={m.title}>
@@ -670,7 +671,7 @@ const HostCoHostScreen = () => {
             </TouchableOpacity>
             <View style={{ height: 32 }} />
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       {/* ── Terminate confirm modal ──────────────────────────────────────────── */}
@@ -786,7 +787,7 @@ const m = StyleSheet.create({
   title:      { fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 20 },
   sectionLabel: { fontSize: 14, fontWeight: '600', color: colors.inkSubtle,   marginBottom: 8 },
   inputWrap:  { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surfaceSunken, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 4 },
-  input:      { flex: 1, fontSize: 14, color: colors.ink, padding: 0 },
+  input:      { flex: 1, fontSize: 16, color: colors.ink, padding: 0 },
   permsCard:  { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   divider:    { height: 1, backgroundColor: colors.border, marginLeft: 62 },
   revenueRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, marginBottom: 6, borderWidth: 1.5, borderColor: colors.border },

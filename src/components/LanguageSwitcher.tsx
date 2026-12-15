@@ -49,12 +49,16 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ style }) => {
         animationType="fade"
         onRequestClose={() => setModalVisible(false)}
       >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setModalVisible(false)}
-        >
-          <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
+        <View style={styles.modalOverlay}>
+          {/* Sibling backdrop: on web, clicks inside the content would otherwise bubble up and close it. */}
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setModalVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+          />
+          <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>{t('preferences.chooseLanguage')}</Text>
             
             <RadioButton.Group
@@ -74,7 +78,7 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ style }) => {
               ))}
             </RadioButton.Group>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
     </>
   );

@@ -28,6 +28,28 @@
         height: 100%;
         flex: 1;
       }
+      /* Fields draw their own rounded frame; drop browser outlines inside it. */
+      input,
+      textarea {
+        outline: none;
+      }
+      /* Browser autofill paints a yellow/blue box inside the rounded fields. Keep our colors. */
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus,
+      textarea:-webkit-autofill {
+        -webkit-text-fill-color: #363636;
+        caret-color: #363636;
+        transition: background-color 600000s 0s, color 600000s 0s;
+      }
+      /* iOS Safari zooms into any field under 16px and pushes the page off screen. */
+      @media (pointer: coarse) {
+        input,
+        textarea,
+        select {
+          font-size: 16px !important;
+        }
+      }
     </style>
   </head>
 
