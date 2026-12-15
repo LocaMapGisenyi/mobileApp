@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: {
   getItem: async () => null, setItem: async () => {}, removeItem: async () => {}, multiRemove: async () => {},
 } }));
+vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 vi.mock('../src/lib/supabase', () => ({ supabase: {
   auth: {
     getSession: async () => ({ data: { session: fake.session }, error: null }),
